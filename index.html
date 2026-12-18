@@ -81,6 +81,20 @@
 </head>
 <body class="min-h-screen flex flex-col">
 
+    <!-- PC 와이드 화면 왼쪽 세로형 쿠팡 파트너스 배너 (160x600 · 좌우 대칭) -->
+    <aside class="hidden 2xl:flex fixed left-4 top-28 z-30 flex-col items-center gap-1.5 bg-white/95 backdrop-blur rounded-2xl border border-stone-200/80 shadow-sm p-2">
+        <span class="text-[10px] font-bold text-stone-400">AD · 추천템</span>
+        <div class="w-[160px] h-[600px] overflow-hidden rounded-xl flex items-center justify-center">
+            <script src="https://ads-partners.coupang.com/g.js"></script>
+            <script>
+                new PartnersCoupang.G({"id":1068844,"template":"carousel","trackingCode":"AF8089594","width":"160","height":"600","tsource":""});
+            </script>
+        </div>
+        <p class="text-[9px] text-stone-400 text-center leading-tight w-[156px]">
+            쿠팡 파트너스 활동으로 수수료를 제공받을 수 있습니다.
+        </p>
+    </aside>
+
     <!-- PC 와이드 화면 오른쪽 세로형 쿠팡 파트너스 배너 (160x600) -->
     <aside class="hidden 2xl:flex fixed right-4 top-28 z-30 flex-col items-center gap-1.5 bg-white/95 backdrop-blur rounded-2xl border border-stone-200/80 shadow-sm p-2">
         <span class="text-[10px] font-bold text-stone-400">AD · 추천템</span>
@@ -294,6 +308,37 @@
                     <div id="calendarDayDetailList" class="space-y-2"></div>
                 </div>
             </div>
+        </section>
+
+        <!-- 쿠팡 파트너스 슬림 띠 배너 (신제품 출시 일정표 ↔ 판매처 디렉토리 사이) -->
+        <section class="bg-white rounded-3xl border border-stone-200/80 shadow-xs px-4 py-3 sm:px-6 sm:py-4 flex flex-col items-center gap-2">
+            <div class="w-full flex items-center justify-between">
+                <span class="text-[11px] font-extrabold text-charcoal flex items-center gap-1.5">
+                    <i class="fa-solid fa-tag text-sage"></i> 오픈런 기다리며 챙기는 추천템
+                </span>
+                <span class="text-[10px] font-bold text-stone-400">AD</span>
+            </div>
+            <!-- PC용 슬림 띠 배너 (728x90) -->
+            <div class="hidden md:flex w-full justify-center overflow-hidden">
+                <div class="w-[728px] h-[90px] shrink-0 flex items-center justify-center">
+                    <script src="https://ads-partners.coupang.com/g.js"></script>
+                    <script>
+                        new PartnersCoupang.G({"id":1069040,"template":"carousel","trackingCode":"AF8089594","width":"728","height":"90","tsource":""});
+                    </script>
+                </div>
+            </div>
+            <!-- 모바일용 슬림 띠 배너 (320x100) -->
+            <div class="flex md:hidden w-full justify-center overflow-hidden">
+                <div class="w-[320px] h-[100px] shrink-0 flex items-center justify-center">
+                    <script src="https://ads-partners.coupang.com/g.js"></script>
+                    <script>
+                        new PartnersCoupang.G({"id":1069039,"template":"carousel","trackingCode":"AF8089594","width":"320","height":"100","tsource":""});
+                    </script>
+                </div>
+            </div>
+            <p class="text-[10px] text-stone-400 text-center">
+                이 포스팅은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.
+            </p>
         </section>
 
         <!-- 3. 판매처 디렉토리 섹션 -->
@@ -1545,7 +1590,10 @@ self.addEventListener('fetch', (e) => {
                 return;
             }
 
-            grid.innerHTML = filtered.map(item => {
+            const adInsertIndex = 3; // 4번째 매물 카드 뒤에 네이티브 광고 카드 삽입
+            let cardsHtml = '';
+
+            filtered.forEach((item, idx) => {
                 const badgeColor = item.platform === '번개장터'
                     ? 'bg-rose-50 text-rose-600'
                     : item.platform === '당근마켓'
@@ -1559,7 +1607,7 @@ self.addEventListener('fetch', (e) => {
                        <div class="hidden w-20 h-20 rounded-2xl bg-cream border border-stone-100 shrink-0 flex items-center justify-center text-stone-300"><i class="fa-solid fa-shirt text-xl"></i></div>`
                     : `<div class="w-20 h-20 rounded-2xl bg-cream border border-stone-100 shrink-0 flex items-center justify-center text-stone-300"><i class="fa-solid fa-shirt text-xl"></i></div>`;
 
-                return `
+                cardsHtml += `
                 <article class="bg-white rounded-3xl border border-stone-200/80 shadow-xs hover:shadow-md transition-all p-5 flex flex-col justify-between gap-3">
                     <div class="flex items-start gap-3.5">
                         ${thumbHtml}
@@ -1585,67 +1633,44 @@ self.addEventListener('fetch', (e) => {
                         </button>
                     </div>
                 </article>`;
-            }).join('');
-        }
 
-        function openAddResaleModal() {
-            document.getElementById('addResaleModal').classList.remove('hidden');
-        }
-        function closeAddResaleModal() {
-            document.getElementById('addResaleModal').classList.add('hidden');
-        }
-        function submitNewResale(e) {
-            e.preventDefault();
-            const newItem = {
-                id: 'rs-' + Date.now(),
-                platform: document.getElementById('resalePlatform').value,
-                condition: document.getElementById('resaleCondition').value,
-                title: document.getElementById('resaleTitle').value.trim(),
-                size: document.getElementById('resaleSize').value.trim(),
-                price: document.getElementById('resalePrice').value.trim(),
-                uploadedAt: '방금 전',
-                url: document.getElementById('resaleUrl').value.trim() || '#'
-            };
-            resales.unshift(newItem);
-            saveData();
-            renderResales();
-            e.target.reset();
-            closeAddResaleModal();
-            showToast('새 중고 매물이 등록되었습니다!');
-        }
-        function deleteResale(id) {
-            resales = resales.filter(item => item.id !== id);
-            saveData();
-            renderResales();
-            showToast('중고 매물이 삭제되었습니다.');
-        }
-
-        // 외부 자동 감지 파일(schedules.json) 연동
-        async function syncExternalSchedules() {
-            try {
-                const res = await fetch('./schedules.json?t=' + Date.now(), { cache: 'no-store' });
-                if (!res.ok) return;
-                const data = await res.json();
-                if (Array.isArray(data.items) && data.items.length > 0) {
-                    const nextStatuses = {};
-                    const noticeEvents = [];
-                    data.items.forEach(item => {
-                        if (item.url) nextStatuses[item.url] = item;
-                        if (item.hasNoticeDate) noticeEvents.push(item);
-                    });
-                    storeStatuses = nextStatuses;
-                    renderStores();
-
-                    if (noticeEvents.length > 0) {
-                        const userSchedules = schedules.filter(s => !String(s.id).startsWith('auto-st-'));
-                        schedules = [...noticeEvents, ...userSchedules];
-                        updateStats();
-                        renderSchedules();
-                        renderCalendar();
-                    }
+                if (idx === adInsertIndex && filtered.length >= 4) {
+                    cardsHtml += `
+                    <article class="bg-cream/60 rounded-3xl border border-stone-200/80 shadow-xs p-5 flex flex-col items-center justify-between gap-2.5">
+                        <div class="w-full flex items-center justify-between">
+                            <span class="px-2 py-0.5 rounded-full bg-coralLight text-coral text-[10px] font-extrabold">AD · 던스 옷 관리/육아템</span>
+                            <span class="text-[10px] font-bold text-stone-400">쿠팡 파트너스</span>
+                        </div>
+                        <div id="resaleNativeAdSlot" class="w-full flex items-center justify-center overflow-hidden rounded-2xl min-h-[250px]"></div>
+                        <p class="text-[10px] text-stone-400 text-center leading-tight">
+                            이 포스팅은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.
+                        </p>
+                    </article>`;
                 }
-            } catch (err) {
-                console.info('[DUNS HUB] schedules.json 아직 없음:', err.message);
+            });
+
+            grid.innerHTML = cardsHtml;
+
+            // 네이티브 광고 슬롯에 쿠팡 다이나믹 배너 스크립트 마운트
+            const adSlot = document.getElementById('resaleNativeAdSlot');
+            if (adSlot) {
+                const mountAd = () => {
+                    try {
+                        if (window.PartnersCoupang && window.PartnersCoupang.G) {
+                            new PartnersCoupang.G({"id":1069037,"template":"carousel","trackingCode":"AF8089594","width":"300","height":"250","tsource":""});
+                        }
+                    } catch (e) {
+                        console.info('[DUNS HUB] 네이티브 배너 로드 생략:', e.message);
+                    }
+                };
+                if (window.PartnersCoupang && window.PartnersCoupang.G) {
+                    mountAd();
+                } else {
+                    const s = document.createElement('script');
+                    s.src = 'https://ads-partners.coupang.com/g.js';
+                    s.onload = mountAd;
+                    adSlot.appendChild(s);
+                }
             }
         }
 
@@ -1671,6 +1696,45 @@ self.addEventListener('fetch', (e) => {
                     statusEl.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-400"></span><span>기본 바로가기 표시 중 (<code class="px-1 py-0.5 rounded bg-cream text-charcoal">resales.json</code> 연동 대기)</span>`;
                 }
                 if (showNotify) showToast('아직 resales.json 파일이 없습니다.');
+            }
+        }
+
+        // 외부 자동 감지 파일(schedules.json) 연동: 실시간 상태 배지 & 공지 일정 반영
+        async function syncExternalSchedules() {
+            try {
+                const res = await fetch('./schedules.json?t=' + Date.now(), { cache: 'no-store' });
+                if (!res.ok) return;
+                const data = await res.json();
+                if (!Array.isArray(data.items)) return;
+
+                // 판매처 디렉토리용 실시간 상태 배지 / 팝업 이미지 맵 구성
+                const nextStatuses = {};
+                const noticeSchedules = [];
+                for (const item of data.items) {
+                    if (item.url) {
+                        nextStatuses[item.url] = {
+                            status: item.status || '판매중',
+                            memo: item.memo || '',
+                            hasNoticeDate: Boolean(item.hasNoticeDate),
+                            popupImage: item.popupImage || ''
+                        };
+                    }
+                    if (item.hasNoticeDate) {
+                        noticeSchedules.push(item);
+                    }
+                }
+                storeStatuses = nextStatuses;
+
+                // 실제 날짜가 감지된 공지 일정만 기존 수동 등록 일정과 병합
+                const userSchedules = schedules.filter(s => !String(s.id).startsWith('auto-st-'));
+                schedules = [...noticeSchedules, ...userSchedules];
+                saveData();
+                updateStats();
+                renderSchedules();
+                renderStores();
+                renderCalendar();
+            } catch (err) {
+                console.info('[DUNS HUB] schedules.json 로드 생략:', err.message);
             }
         }
 

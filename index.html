@@ -1462,19 +1462,27 @@ self.addEventListener('fetch', (e) => {
                             ? 'bg-sageLight text-sage'
                             : 'bg-emerald-50 text-emerald-700';
 
+                const thumbHtml = item.image
+                    ? `<img src="${item.image}" alt="${item.title}" class="w-20 h-20 rounded-2xl object-cover bg-cream border border-stone-100 shrink-0" loading="lazy" onerror="this.style.display='none'; this.nextElementSibling.classList.remove('hidden');">
+                       <div class="hidden w-20 h-20 rounded-2xl bg-cream border border-stone-100 shrink-0 flex items-center justify-center text-stone-300"><i class="fa-solid fa-shirt text-xl"></i></div>`
+                    : `<div class="w-20 h-20 rounded-2xl bg-cream border border-stone-100 shrink-0 flex items-center justify-center text-stone-300"><i class="fa-solid fa-shirt text-xl"></i></div>`;
+
                 return `
                 <article class="bg-white rounded-3xl border border-stone-200/80 shadow-xs hover:shadow-md transition-all p-5 flex flex-col justify-between gap-3">
-                    <div class="space-y-2.5">
-                        <div class="flex items-center justify-between gap-2">
-                            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold ${badgeColor}">${item.platform}</span>
-                            <span class="text-[11px] font-medium text-stone-400">${item.uploadedAt}</span>
+                    <div class="flex items-start gap-3.5">
+                        ${thumbHtml}
+                        <div class="flex-1 min-w-0 space-y-1.5">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${badgeColor}">${item.platform}</span>
+                                <span class="text-[10px] font-medium text-stone-400 shrink-0">${item.uploadedAt}</span>
+                            </div>
+                            <h4 class="text-sm font-extrabold text-charcoal leading-snug line-clamp-2">${item.title}</h4>
+                            <div class="flex flex-wrap items-center gap-1 text-[10px] font-semibold">
+                                <span class="px-1.5 py-0.5 rounded-md bg-cream text-charcoal">${item.size}</span>
+                                <span class="px-1.5 py-0.5 rounded-md bg-amber-50 text-amber-800">${item.condition}</span>
+                            </div>
+                            <div class="text-sm font-extrabold text-coral pt-0.5">${item.price}</div>
                         </div>
-                        <h4 class="text-sm sm:text-base font-extrabold text-charcoal leading-snug">${item.title}</h4>
-                        <div class="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold">
-                            <span class="px-2 py-0.5 rounded-lg bg-cream text-charcoal">사이즈: ${item.size}</span>
-                            <span class="px-2 py-0.5 rounded-lg bg-amber-50 text-amber-800">${item.condition}</span>
-                        </div>
-                        <div class="text-base font-extrabold text-coral pt-0.5">${item.price}</div>
                     </div>
                     <div class="flex items-center gap-2 pt-2 border-t border-stone-100">
                         <a href="${normalizeUrl(item.url)}" onclick="return handleResaleLinkClick(event, '${item.url || ''}')" target="_blank" rel="noopener noreferrer" class="flex-1 py-2 rounded-xl bg-charcoal hover:bg-amber-600 text-white text-xs font-bold text-center transition-colors">

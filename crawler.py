@@ -79,6 +79,19 @@ def main():
             print(f"[성공] '{kw}' 키워드로 {len(items)}건 수집 완료")
             break
 
+    # 403 차단 등으로 0건이 수집된 경우, 기존 resales.json 데이터가 있다면 덮어쓰지 않고 유지
+    if not items:
+        try:
+            with open("resales.json", "r", encoding="utf-8") as f:
+                existing = json.load(f)
+            if isinstance(existing.get("items"), list) and len(existing["items"]) > 0:
+                print(
+                    f"[유지] 신규 수집 실패({last_error})로 기존 데이터 {len(existing['items'])}건을 유지합니다."
+                )
+                return
+        except Exception:
+            pass
+
     output = {
         "updatedAt": now_str,
         "count": len(items),

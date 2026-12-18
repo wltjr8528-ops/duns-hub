@@ -368,6 +368,7 @@
                 <span class="w-2 h-2 rounded-full bg-sage"></span>
                 <span>자동 수집 파일(<code class="px-1 py-0.5 rounded bg-cream text-charcoal">resales.json</code>) 연동 대기 중</span>
             </div>
+            </div>
 
             <!-- 중고거래 플랫폼 바로가기 요약 바 -->
             <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
@@ -1439,7 +1440,10 @@ self.addEventListener('fetch', (e) => {
                 if (!res.ok) throw new Error('resales.json 파일 없음');
                 const data = await res.json();
                 if (Array.isArray(data.items) && data.items.length > 0) {
-                    const userItems = resales.filter(item => !String(item.id).startsWith('auto-'));
+                    const userItems = resales.filter(item => {
+                        const idStr = String(item.id);
+                        return !idStr.startsWith('auto-') && !idStr.startsWith('rs-');
+                    });
                     resales = [...data.items, ...userItems];
                     saveData();
                     renderResales();
@@ -1453,22 +1457,6 @@ self.addEventListener('fetch', (e) => {
                     statusEl.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-400"></span><span>로컬 기본 데이터 표시 중 (자동 수집 파일 <code class="px-1 py-0.5 rounded bg-cream text-charcoal">resales.json</code>이 같은 폴더에 있으면 자동 반영됩니다)</span>`;
                 }
                 if (showNotify) showToast('아직 resales.json 파일이 없습니다. crawler.py를 실행해 생성해 주세요.');
-            }
-        }
-
-        function openAddScheduleModal() {
-            document.getElementById('addScheduleModal').classList.remove('hidden');
-        }
-        function closeAddScheduleModal() {
-            document.getElementById('addScheduleModal').classList.add('hidden');
-        }
-        function toggleOriginalOpenDateField() {
-            const type = document.getElementById('schType').value;
-            const wrapper = document.getElementById('originalOpenDateWrapper');
-            if (type === 'restock') {
-                wrapper.classList.remove('hidden');
-            } else {
-                wrapper.classList.add('hidden');
             }
         }
         function submitNewSchedule(e) {

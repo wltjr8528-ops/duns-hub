@@ -1,67 +1,1647 @@
-import json
-import urllib.request
-import urllib.parse
-from datetime import datetime, timezone, timedelta
-
-KST = timezone(timedelta(hours=9))
-
-
-def fetch_bunjang(keyword="던스스웨덴", limit=12):
-    """번개장터 공개 검색 API에서 최신 매물을 수집합니다."""
-    query = urllib.parse.quote(keyword)
-    url = f"https://api.bunjang.co.kr/api/1/find_v2.json?q={query}&order=date&page=0&n={limit}"
-    req = urllib.request.Request(
-        url,
-        headers={
-            "User-Agent": "Mozilla/5.0 (compatible; DUNSHubBot/1.0)",
-            "Accept": "application/json",
-        },
-    )
-    items = []
-    try:
-        with urllib.request.urlopen(req, timeout=15) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
-            for p in data.get("list", []):
-                pid = p.get("pid")
-                name = p.get("name", "던스 스웨덴 상품")
-                price_raw = p.get("price", "0")
-                try:
-                    price = f"{int(price_raw):,}원"
-                except (ValueError, TypeError):
-                    price = f"{price_raw}원"
-
-                items.append(
-                    {
-                        "id": f"auto-bj-{pid}",
-                        "platform": "번개장터",
-                        "title": name,
-                        "size": "본문 확인",
-                        "price": price,
-                        "condition": "중고(자동수집)",
-                        "uploadedAt": "최신",
-                        "url": f"https://m.bunjang.co.kr/products/{pid}",
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DUNS HUB | 던스 스웨덴 오픈런 모음</title>
+    <!-- PWA & Mobile App Meta Tags -->
+    <meta name="theme-color" content="#4A7C59">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="DUNS HUB">
+    <meta name="description" content="던스 스웨덴(DUNS Sweden) 국내·해외 판매처와 시즌별 신상품 출시 및 재입고 일정을 한눈에 보는 오픈런 모음 앱">
+    <!-- 실제 PWA 매니페스트 및 앱 아이콘 연결 -->
+    <link rel="manifest" href="./manifest.json">
+    <link rel="apple-touch-icon" href="./icon-192.png">
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & Noto Sans KR -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        cream: '#FAF8F5',
+                        creamDark: '#F2EFE9',
+                        sage: '#4A7C59',
+                        sageLight: '#E9F1EC',
+                        coral: '#D95D43',
+                        coralLight: '#FCECE8',
+                        mustard: '#E5B94E',
+                        mustardLight: '#FDF6E3',
+                        charcoal: '#2C2A29',
+                        charcoalLight: '#5C5855',
+                    },
+                    fontFamily: {
+                        sans: ['"Noto Sans KR"', 'Inter', 'sans-serif'],
                     }
-                )
-    except Exception as e:
-        print(f"[경고] 번개장터 수집 실패: {e}")
-    return items
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #FAF8F5;
+            color: #2C2A29;
+            font-family: 'Noto Sans KR', 'Inter', sans-serif;
+            -webkit-font-smoothing: antialiased;
+        }
+        html { scroll-behavior: smooth; }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
 
+        @keyframes modalIn {
+            from { opacity: 0; transform: translateY(12px) scale(0.98); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        .animate-modal {
+            animation: modalIn 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+        .accordion-content {
+            max-height: 0;
+            overflow: hidden;
+            transition: max-height 0.3s ease-out;
+        }
+        .accordion-item.open .accordion-content {
+            max-height: 500px;
+        }
+        .accordion-item.open .accordion-icon {
+            transform: rotate(180deg);
+        }
+        .hero-pattern {
+            background-image: radial-gradient(rgba(74, 124, 89, 0.12) 1.5px, transparent 1.5px);
+            background-size: 20px 20px;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
 
-def main():
-    now_str = datetime.now(KST).strftime("%Y-%m-%d %H:%M KST")
-    items = fetch_bunjang("던스스웨덴", limit=12)
+    <!-- 오프라인 상태 배지 -->
+    <div id="offlineBanner" class="hidden bg-charcoal text-white text-xs font-semibold py-2 px-4 text-center flex items-center justify-center gap-2 z-50">
+        <i class="fa-solid fa-wifi text-coral"></i>
+        <span>현재 오프라인 상태입니다. 저장된 화면으로 이용 중입니다.</span>
+    </div>
 
-    output = {
-        "updatedAt": now_str,
-        "count": len(items),
-        "items": items,
-    }
+    <!-- PWA 앱 설치 유도 배너 (설치 가능 시 노출) -->
+    <div id="pwaInstallBanner" class="hidden bg-sage text-white text-xs sm:text-sm py-2.5 px-4">
+        <div class="max-w-7xl mx-auto flex items-center justify-between gap-3">
+            <div class="flex items-center gap-2 font-semibold">
+                <span class="w-6 h-6 rounded-lg bg-white/20 flex items-center justify-center shrink-0">
+                    <i class="fa-solid fa-mobile-screen-button text-xs"></i>
+                </span>
+                <span class="truncate">홈 화면에 <strong>DUNS HUB</strong> 앱을 설치하고 더 빠르게 오픈런 하세요!</span>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+                <button onclick="triggerPwaInstall()" class="px-3 py-1 rounded-xl bg-white text-sage text-xs font-extrabold hover:bg-cream transition-colors">
+                    앱 설치
+                </button>
+                <button onclick="dismissInstallBanner()" class="w-6 h-6 rounded-full hover:bg-white/20 flex items-center justify-center text-white/90" aria-label="배너 닫기">
+                    <i class="fa-solid fa-xmark text-xs"></i>
+                </button>
+            </div>
+        </div>
+    </div>
 
-    with open("resales.json", "w", encoding="utf-8") as f:
-        json.dump(output, f, ensure_ascii=False, indent=2)
+    <!-- 상단 헤더 & 네비게이션 -->
+    <header class="sticky top-0 z-40 bg-cream/90 backdrop-blur-md border-b border-stone-200/80">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex flex-col md:flex-row md:items-center md:justify-between py-3 gap-3">
+                <!-- 브랜드 타이틀 -->
+                <div class="flex items-center justify-between">
+                    <a href="#" onclick="switchMainTab('all'); return false;" class="flex items-center gap-2.5 group">
+                        <div class="w-10 h-10 rounded-2xl bg-sage text-white flex items-center justify-center shadow-sm group-hover:scale-105 transition-transform">
+                            <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M12 22c4-3 7-7 7-11a7 7 0 1 0-14 0c0 4 3 8 7 11z" fill="#D95D43" stroke="#FFFFFF" stroke-width="1.5"/>
+                                <path d="M12 4c-1.5-2-4-2-4-2s0 2.5 2 3.5" stroke="#E5B94E" stroke-width="2"/>
+                                <path d="M12 4c1.5-2 4-2 4-2s0 2.5-2 3.5" stroke="#E5B94E" stroke-width="2"/>
+                            </svg>
+                        </div>
+                        <div>
+                            <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-charcoal leading-tight">
+                                DUNS <span class="text-sage">HUB</span>
+                            </h1>
+                            <p class="text-[11px] sm:text-xs font-medium text-charcoalLight">던스 스웨덴 오픈런 모음</p>
+                        </div>
+                    </a>
+                    <!-- 모바일용 빠른 액션 버튼 -->
+                    <div class="md:hidden flex items-center gap-1.5">
+                        <button onclick="triggerPwaInstall()" class="px-2.5 py-1.5 rounded-xl bg-sageLight text-sage border border-sage/30 text-xs font-bold shadow-sm flex items-center gap-1">
+                            <i class="fa-solid fa-download"></i> 앱 설치
+                        </button>
+                        <button onclick="openAddScheduleModal()" class="px-2.5 py-1.5 rounded-xl bg-sage text-white text-xs font-semibold shadow-sm flex items-center gap-1">
+                            <i class="fa-solid fa-plus"></i> 일정 추가
+                        </button>
+                    </div>
+                </div>
 
-    print(f"resales.json 생성 완료: {len(items)}건 ({now_str})")
+                <!-- 데스크톱 검색창 & 유틸리티 버튼 -->
+                <div class="flex flex-wrap items-center gap-2">
+                    <div class="relative flex-1 md:w-56">
+                        <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-stone-400 text-xs"></i>
+                        <input type="text" id="searchInput" oninput="handleSearch()" placeholder="판매처·일정 검색..." class="w-full pl-8 pr-3 py-1.5 rounded-xl bg-white border border-stone-200 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-sage/40">
+                    </div>
+                    <div class="hidden md:flex items-center gap-2">
+                        <button onclick="triggerPwaInstall()" class="px-3 py-1.5 rounded-xl bg-sageLight hover:bg-sage text-sage hover:text-white border border-sage/30 text-xs font-bold transition-colors flex items-center gap-1.5">
+                            <i class="fa-solid fa-mobile-screen-button"></i> 앱 설치
+                        </button>
+                        <button onclick="openPwaFilesModal()" class="px-3 py-1.5 rounded-xl bg-white hover:bg-stone-100 text-charcoal border border-stone-200 text-xs font-bold transition-colors flex items-center gap-1.5">
+                            <i class="fa-solid fa-code text-coral"></i> PWA 파일
+                        </button>
+                        <button onclick="openAddScheduleModal()" class="px-3 py-1.5 rounded-xl bg-sage hover:bg-[#3d684a] text-white text-xs font-bold shadow-sm transition-colors flex items-center gap-1.5">
+                            <i class="fa-solid fa-plus"></i> 일정 추가
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </header>
 
+    <!-- 메인 컨텐츠 -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-10">
 
-if __name__ == "__main__":
-    main()
+        <!-- 1. 히어로 & 빠른 통계 섹션 -->
+        <section class="relative overflow-hidden bg-white rounded-3xl border border-stone-200/80 shadow-sm p-5 sm:p-8 hero-pattern">
+            <div class="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+                <div class="space-y-2 max-w-2xl">
+                    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-sageLight text-sage text-xs font-bold">
+                        <i class="fa-solid fa-leaf"></i> 유기농 북유럽 키즈웨어 오픈런 가이드
+                    </span>
+                    <h2 class="text-2xl sm:text-3xl font-extrabold text-charcoal tracking-tight leading-snug">
+                        흩어져 있는 <span class="text-sage">DUNS Sweden</span><br class="hidden sm:inline"> 출시 일정과 판매처를 한눈에!
+                    </h2>
+                    <p class="text-xs sm:text-sm text-charcoalLight leading-relaxed">
+                        국내 편집샵부터 스웨덴 본사 공식 직구몰, 취소분·반품분 재입고 소식까지 깔끔하게 모아보세요.
+                    </p>
+                </div>
+
+                <!-- 빠른 통계 카드 -->
+                <div class="grid grid-cols-3 gap-2.5 sm:gap-3 lg:w-80 shrink-0">
+                    <div class="bg-cream/90 backdrop-blur rounded-2xl p-3 sm:p-4 text-center border border-stone-200/70 shadow-xs">
+                        <div class="text-xl sm:text-2xl font-extrabold text-sage" id="statDomestic">7</div>
+                        <div class="text-[11px] sm:text-xs font-medium text-charcoalLight mt-0.5">국내 판매처</div>
+                    </div>
+                    <div class="bg-cream/90 backdrop-blur rounded-2xl p-3 sm:p-4 text-center border border-stone-200/70 shadow-xs">
+                        <div class="text-xl sm:text-2xl font-extrabold text-coral" id="statGlobal">1</div>
+                        <div class="text-[11px] sm:text-xs font-medium text-charcoalLight mt-0.5">해외 직구몰</div>
+                    </div>
+                    <div class="bg-cream/90 backdrop-blur rounded-2xl p-3 sm:p-4 text-center border border-stone-200/70 shadow-xs">
+                        <div class="text-xl sm:text-2xl font-extrabold text-mustard" id="statSchedules">5</div>
+                        <div class="text-[11px] sm:text-xs font-medium text-charcoalLight mt-0.5">등록된 일정</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 빠른 필터 태그 -->
+            <div class="relative z-10 mt-6 pt-5 border-t border-stone-200/60 flex flex-wrap items-center gap-2">
+                <span class="text-xs font-bold text-charcoalLight mr-1"><i class="fa-solid fa-tags mr-1"></i>빠른 필터:</span>
+                <button onclick="applyQuickTag('')" class="quick-tag-btn px-3 py-1.5 rounded-full text-xs font-semibold bg-charcoal text-white transition-all shadow-xs" data-tag="">
+                    #전체
+                </button>
+                <button onclick="applyQuickTag('판매중')" class="quick-tag-btn px-3 py-1.5 rounded-full text-xs font-semibold bg-white hover:bg-sageLight text-sage border border-sage/30 transition-all" data-tag="판매중">
+                    #오픈중
+                </button>
+                <button onclick="applyQuickTag('오픈예정')" class="quick-tag-btn px-3 py-1.5 rounded-full text-xs font-semibold bg-white hover:bg-coralLight text-coral border border-coral/30 transition-all" data-tag="오픈예정">
+                    #오픈예정
+                </button>
+                <button onclick="applyQuickTag('공식홈')" class="quick-tag-btn px-3 py-1.5 rounded-full text-xs font-semibold bg-white hover:bg-mustardLight text-amber-700 border border-mustard/50 transition-all" data-tag="공식홈">
+                    #공식홈
+                </button>
+                <button onclick="applyQuickTag('국내편집샵')" class="quick-tag-btn px-3 py-1.5 rounded-full text-xs font-semibold bg-white hover:bg-stone-100 text-charcoal border border-stone-300 transition-all" data-tag="국내편집샵">
+                    #국내편집샵
+                </button>
+                <button onclick="applyQuickTag('직구가능')" class="quick-tag-btn px-3 py-1.5 rounded-full text-xs font-semibold bg-white hover:bg-stone-100 text-charcoal border border-stone-300 transition-all" data-tag="직구가능">
+                    #직구가능
+                </button>
+            </div>
+        </section>
+
+        <!-- 2. 신제품 출시 일정 섹션 -->
+        <section id="scheduleSection" class="space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+                <div>
+                    <h3 class="text-xl sm:text-2xl font-extrabold text-charcoal flex items-center gap-2">
+                        <span class="w-8 h-8 rounded-xl bg-coralLight text-coral flex items-center justify-center text-sm">
+                            <i class="fa-regular fa-calendar-check"></i>
+                        </span>
+                        신제품 출시 일정표
+                    </h3>
+                    <p class="text-xs sm:text-sm text-charcoalLight mt-1">
+                        판매처별 오픈 일시를 비교하고, 별표(★)로 관심 일정을 저장해 두세요.
+                    </p>
+                </div>
+
+                <!-- 뷰 전환 & 추가 버튼 -->
+                <div class="flex items-center gap-2">
+                    <div class="inline-flex bg-white p-1 rounded-2xl border border-stone-200 shadow-xs">
+                        <button id="viewListBtn" onclick="switchScheduleView('list')" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-sage text-white transition-all flex items-center gap-1.5">
+                            <i class="fa-solid fa-list"></i> 리스트 뷰
+                        </button>
+                        <button id="viewCalendarBtn" onclick="switchScheduleView('calendar')" class="px-3 py-1.5 rounded-xl text-xs font-bold text-charcoalLight hover:bg-stone-100 transition-all flex items-center gap-1.5">
+                            <i class="fa-regular fa-calendar"></i> 캘린더 뷰
+                        </button>
+                    </div>
+                    <button onclick="openAddScheduleModal()" class="px-3.5 py-2 rounded-2xl bg-coral hover:bg-[#c04c34] text-white text-xs font-bold shadow-sm transition-all flex items-center gap-1.5">
+                        <i class="fa-solid fa-plus"></i> 일정 추가
+                    </button>
+                </div>
+            </div>
+
+            <!-- 일정 리스트 뷰 컨테이너 -->
+            <div id="scheduleListView" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+
+            <!-- 일정 캘린더 뷰 컨테이너 (초기 hidden) -->
+            <div id="scheduleCalendarView" class="hidden bg-white rounded-3xl border border-stone-200 shadow-sm p-4 sm:p-6">
+                <div class="flex items-center justify-between mb-4">
+                    <button onclick="changeCalendarMonth(-1)" class="w-9 h-9 rounded-xl bg-cream hover:bg-creamDark flex items-center justify-center text-charcoal transition-colors">
+                        <i class="fa-solid fa-chevron-left text-sm"></i>
+                    </button>
+                    <h4 id="calendarMonthLabel" class="text-base sm:text-lg font-extrabold text-charcoal">2026년 12월</h4>
+                    <button onclick="changeCalendarMonth(1)" class="w-9 h-9 rounded-xl bg-cream hover:bg-creamDark flex items-center justify-center text-charcoal transition-colors">
+                        <i class="fa-solid fa-chevron-right text-sm"></i>
+                    </button>
+                </div>
+                <div class="grid grid-cols-7 gap-1 sm:gap-2 text-center text-xs font-bold text-charcoalLight mb-2">
+                    <div class="text-coral py-1">일</div>
+                    <div class="py-1">월</div>
+                    <div class="py-1">화</div>
+                    <div class="py-1">수</div>
+                    <div class="py-1">목</div>
+                    <div class="py-1">금</div>
+                    <div class="text-sage py-1">토</div>
+                </div>
+                <div id="calendarGrid" class="grid grid-cols-7 gap-1 sm:gap-2"></div>
+                <div id="calendarDayDetail" class="mt-4 pt-4 border-t border-stone-100 hidden">
+                    <h5 id="calendarDayDetailTitle" class="text-sm font-bold text-charcoal mb-2"></h5>
+                    <div id="calendarDayDetailList" class="space-y-2"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 3. 판매처 디렉토리 섹션 -->
+        <section id="storeSection" class="space-y-5">
+            <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+                <div>
+                    <h3 class="text-xl sm:text-2xl font-extrabold text-charcoal flex items-center gap-2">
+                        <span class="w-8 h-8 rounded-xl bg-sageLight text-sage flex items-center justify-center text-sm">
+                            <i class="fa-solid fa-bag-shopping"></i>
+                        </span>
+                        판매처 디렉토리
+                    </h3>
+                    <p class="text-xs sm:text-sm text-charcoalLight mt-1">
+                        국내 공식 수입 편집샵, 구매대행, 리마켓부터 스웨덴 본사 직구몰까지 한곳에 모았습니다.
+                    </p>
+                </div>
+
+                <!-- 국내/해외 카테고리 서브 탭 -->
+                <div class="flex flex-wrap items-center gap-2">
+                    <div class="inline-flex bg-white p-1 rounded-2xl border border-stone-200 shadow-xs">
+                        <button data-store-filter="all" onclick="setStoreFilter('all')" class="store-filter-btn px-3.5 py-1.5 rounded-xl text-xs font-bold bg-charcoal text-white transition-all">
+                            전체
+                        </button>
+                        <button data-store-filter="domestic" onclick="setStoreFilter('domestic')" class="store-filter-btn px-3.5 py-1.5 rounded-xl text-xs font-bold text-charcoalLight hover:bg-stone-100 transition-all">
+                            🇰🇷 국내 판매처
+                        </button>
+                        <button data-store-filter="global" onclick="setStoreFilter('global')" class="store-filter-btn px-3.5 py-1.5 rounded-xl text-xs font-bold text-charcoalLight hover:bg-stone-100 transition-all">
+                            🌍 해외 직구
+                        </button>
+                    </div>
+                    <button onclick="openAddStoreModal()" class="px-3.5 py-2 rounded-2xl bg-white hover:bg-stone-50 text-charcoal border border-stone-200 text-xs font-bold shadow-sm transition-all flex items-center gap-1.5">
+                        <i class="fa-solid fa-plus text-sage"></i> 판매처 추가
+                    </button>
+                </div>
+            </div>
+
+            <!-- 판매처 카드 그리드 -->
+            <div id="storeGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5"></div>
+        </section>
+
+        <!-- 3-2. 중고거래 & 리마켓 신규 업로드 피드 섹션 -->
+        <section id="resaleSection" class="space-y-5 pt-2">
+            <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+                <div>
+                    <h3 class="text-xl sm:text-2xl font-extrabold text-charcoal flex items-center gap-2">
+                        <span class="w-8 h-8 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center text-sm">
+                            <i class="fa-solid fa-recycle"></i>
+                        </span>
+                        중고거래 & 리마켓 신규 업로드
+                    </h3>
+                    <p class="text-xs sm:text-sm text-charcoalLight mt-1">
+                        여러 중고 플랫폼에 올라온 던스 스웨덴 매물을 사이트·제품명·사이즈·가격별로 한눈에 확인하세요.
+                    </p>
+                </div>
+
+                <!-- 플랫폼 필터 & 등록 버튼 -->
+                <div class="flex flex-wrap items-center gap-2">
+                    <div class="inline-flex bg-white p-1 rounded-2xl border border-stone-200 shadow-xs overflow-x-auto no-scrollbar">
+                        <button data-resale-filter="all" onclick="setResaleFilter('all')" class="resale-filter-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-charcoal text-white transition-all whitespace-nowrap">
+                            전체
+                        </button>
+                        <button data-resale-filter="번개장터" onclick="setResaleFilter('번개장터')" class="resale-filter-btn px-3 py-1.5 rounded-xl text-xs font-bold text-charcoalLight hover:bg-stone-100 transition-all whitespace-nowrap">
+                            번개장터
+                        </button>
+                        <button data-resale-filter="당근마켓" onclick="setResaleFilter('당근마켓')" class="resale-filter-btn px-3 py-1.5 rounded-xl text-xs font-bold text-charcoalLight hover:bg-stone-100 transition-all whitespace-nowrap">
+                            당근마켓
+                        </button>
+                        <button data-resale-filter="중고나라/카페" onclick="setResaleFilter('중고나라/카페')" class="resale-filter-btn px-3 py-1.5 rounded-xl text-xs font-bold text-charcoalLight hover:bg-stone-100 transition-all whitespace-nowrap">
+                            중고나라/카페
+                        </button>
+                        <button data-resale-filter="뭉클 리마켓" onclick="setResaleFilter('뭉클 리마켓')" class="resale-filter-btn px-3 py-1.5 rounded-xl text-xs font-bold text-charcoalLight hover:bg-stone-100 transition-all whitespace-nowrap">
+                            뭉클 리마켓
+                        </button>
+                    </div>
+                    <button onclick="openAddResaleModal()" class="px-3.5 py-2 rounded-2xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shadow-sm transition-all flex items-center gap-1.5">
+                        <i class="fa-solid fa-plus"></i> 중고 매물 등록
+                    </button>
+                    <button onclick="syncExternalResales(true)" class="px-3.5 py-2 rounded-2xl bg-white hover:bg-stone-100 text-charcoal border border-stone-200 text-xs font-bold shadow-sm transition-all flex items-center gap-1.5" title="resales.json 자동 수집 데이터 불러오기">
+                        <i class="fa-solid fa-rotate text-sage"></i> 자동 새로고침
+                    </button>
+                </div>
+            </div>
+
+            <!-- 자동 수집 상태 표시 바 -->
+            <div id="resaleSyncStatus" class="text-[11px] font-medium text-charcoalLight flex items-center gap-1.5 px-1">
+                <span class="w-2 h-2 rounded-full bg-sage"></span>
+                <span>자동 수집 파일(<code class="px-1 py-0.5 rounded bg-cream text-charcoal">resales.json</code>) 연동 대기 중</span>
+            </div>
+
+            <!-- 중고거래 플랫폼 바로가기 요약 바 -->
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                <a href="https://m.bunjang.co.kr/search/products?q=%EB%8D%98%EC%8A%A4%EC%8A%A4%EC%9B%A8%EB%8D%B4" target="_blank" rel="noopener noreferrer" class="bg-white hover:bg-rose-50 border border-stone-200 rounded-2xl p-3 flex items-center justify-between transition-colors">
+                    <div>
+                        <div class="text-xs font-extrabold text-charcoal">번개장터</div>
+                        <div class="text-[10px] text-charcoalLight">던스스웨덴 검색</div>
+                    </div>
+                    <i class="fa-solid fa-arrow-up-right-from-square text-[11px] text-rose-500"></i>
+                </a>
+                <a href="https://www.daangn.com/search/%EB%8D%98%EC%8A%A4%EC%8A%A4%EC%9B%A8%EB%8D%B4" target="_blank" rel="noopener noreferrer" class="bg-white hover:bg-orange-50 border border-stone-200 rounded-2xl p-3 flex items-center justify-between transition-colors">
+                    <div>
+                        <div class="text-xs font-extrabold text-charcoal">당근마켓</div>
+                        <div class="text-[10px] text-charcoalLight">던스스웨덴 검색</div>
+                    </div>
+                    <i class="fa-solid fa-arrow-up-right-from-square text-[11px] text-orange-500"></i>
+                </a>
+                <a href="https://web.joongna.com/search/%EB%8D%98%EC%8A%A4%EC%8A%A4%EC%9B%A8%EB%8D%B4" target="_blank" rel="noopener noreferrer" class="bg-white hover:bg-emerald-50 border border-stone-200 rounded-2xl p-3 flex items-center justify-between transition-colors">
+                    <div>
+                        <div class="text-xs font-extrabold text-charcoal">중고나라</div>
+                        <div class="text-[10px] text-charcoalLight">던스스웨덴 검색</div>
+                    </div>
+                    <i class="fa-solid fa-arrow-up-right-from-square text-[11px] text-emerald-600"></i>
+                </a>
+                <a href="https://mnkl.co.kr/category/duns-sweden/254/" target="_blank" rel="noopener noreferrer" class="bg-white hover:bg-sageLight border border-stone-200 rounded-2xl p-3 flex items-center justify-between transition-colors">
+                    <div>
+                        <div class="text-xs font-extrabold text-charcoal">뭉클 리마켓</div>
+                        <div class="text-[10px] text-charcoalLight">키즈 리마켓 직링크</div>
+                    </div>
+                    <i class="fa-solid fa-arrow-up-right-from-square text-[11px] text-sage"></i>
+                </a>
+            </div>
+
+            <!-- 신규 업로드 매물 카드 그리드 -->
+            <div id="resaleGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+        </section>
+
+        <!-- 4. 직구 & 오픈런 꿀팁 섹션 (접이식 아코디언) -->
+        <section id="tipsSection" class="space-y-4 pt-2">
+            <div>
+                <h3 class="text-xl sm:text-2xl font-extrabold text-charcoal flex items-center gap-2">
+                    <span class="w-8 h-8 rounded-xl bg-mustardLight text-amber-600 flex items-center justify-center text-sm">
+                        <i class="fa-solid fa-lightbulb"></i>
+                    </span>
+                    직구 & 오픈런 꿀팁
+                </h3>
+                <p class="text-xs sm:text-sm text-charcoalLight mt-1">
+                    한정 수량 신상 성공 확률을 높이는 실전 체크리스트입니다.
+                </p>
+            </div>
+
+            <div class="space-y-3">
+                <div class="accordion-item open bg-white rounded-2xl border border-stone-200/80 shadow-xs overflow-hidden">
+                    <button onclick="toggleAccordion(this)" class="w-full px-5 py-4 flex items-center justify-between text-left hover:bg-cream/60 transition-colors">
+                        <div class="flex items-center gap-3">
+                            <span class="w-7 h-7 rounded-lg bg-sageLight text-sage flex items-center justify-center text-xs font-bold">01</span>
+                            <span class="font-bold text-sm sm:text-base text-charcoal">오픈 10분 전 필수 체크리스트 (회원가입 · 배송지)</span>
+                        </div>
+                        <i class="fa-solid fa-chevron-down accordion-icon text-stone-400 transition-transform duration-200"></i>
+                    </button>
+                    <div class="accordion-content">
+                        <div class="px-5 pb-5 pt-1 text-sm text-charcoalLight space-y-2 border-t border-stone-100">
+                            <p>• <strong class="text-charcoal">사전 회원가입 및 로그인:</strong> 네이버페이/카카오페이 간편결제를 미리 연동하고, 오픈 5분 전 로그인 세션을 새로고침하세요.</p>
+                            <p>• <strong class="text-charcoal">배송지 기본 등록:</strong> 기본 배송지와 연락처, 공동현관 비밀번호까지 미리 저장해 두어야 결제 단계에서 품절을 피할 수 있습니다.</p>
+                            <p>• <strong class="text-charcoal">위시리스트/장바구니 전략:</strong> 프리뷰를 미리 공개하는 편집샵은 원하는 패턴과 사이즈를 미리 메모해 두고 우선순위를 정하세요.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="accordion-item bg-white rounded-2xl border border-stone-200/80 shadow-xs overflow-hidden">
+                    <button onclick="toggleAccordion(this)" class="w-full px-5 py-4 flex items-center justify-between text-left hover:bg-cream/60 transition-colors">
+                        <div class="flex items-center gap-3">
+                            <span class="w-7 h-7 rounded-lg bg-coralLight text-coral flex items-center justify-center text-xs font-bold">02</span>
+                            <span class="font-bold text-sm sm:text-base text-charcoal">해외 직구(본사몰) 관부가세 기준 및 배송비 체크</span>
+                        </div>
+                        <i class="fa-solid fa-chevron-down accordion-icon text-stone-400 transition-transform duration-200"></i>
+                    </button>
+                    <div class="accordion-content">
+                        <div class="px-5 pb-5 pt-1 text-sm text-charcoalLight space-y-2 border-t border-stone-100">
+                            <p>• <strong class="text-charcoal">관부가세 면세 기준:</strong> 유럽(스웨덴) 발송 직구 시 <strong class="text-coral">미화 $150 상당액(물품가격 기준)</strong>을 초과하면 관세(13% 내외)와 부가세(10%)가 부과될 수 있습니다.</p>
+                            <p>• <strong class="text-charcoal">개인통관고유부호:</strong> 수령인 성함, 전화번호와 일치하는 개인통관고유부호를 미리 준비하세요.</p>
+                            <p>• <strong class="text-charcoal">배송비 비교(DHL 등):</strong> 공식 온라인 스토어(officialdunssweden.se)는 DHL 글로벌 한국 직배송을 지원합니다.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="accordion-item bg-white rounded-2xl border border-stone-200/80 shadow-xs overflow-hidden">
+                    <button onclick="toggleAccordion(this)" class="w-full px-5 py-4 flex items-center justify-between text-left hover:bg-cream/60 transition-colors">
+                        <div class="flex items-center gap-3">
+                            <span class="w-7 h-7 rounded-lg bg-mustardLight text-amber-700 flex items-center justify-center text-xs font-bold">03</span>
+                            <span class="font-bold text-sm sm:text-base text-charcoal">취소분 / 반품분 재입고(Restock) 노리는 팁</span>
+                        </div>
+                        <i class="fa-solid fa-chevron-down accordion-icon text-stone-400 transition-transform duration-200"></i>
+                    </button>
+                    <div class="accordion-content">
+                        <div class="px-5 pb-5 pt-1 text-sm text-charcoalLight space-y-2 border-t border-stone-100">
+                            <p>• <strong class="text-charcoal">오픈 후 30분~2시간:</strong> 중복 결제나 단순 변심으로 인한 <strong class="text-sage">무통장 미입금/취소분</strong>이 가장 많이 풀리는 골든타임입니다.</p>
+                            <p>• <strong class="text-charcoal">배송 완료 후 1주일:</strong> 사이즈 교환 및 반품 수량이 재입고 공지와 함께 올라오는 경우가 많습니다. 인스타그램 알림을 켜 두세요.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- 푸터 -->
+    <footer class="mt-12 bg-creamDark border-t border-stone-200/80 py-8">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center space-y-3">
+            <div class="inline-flex items-center gap-2 text-sm font-bold text-charcoal">
+                <span class="w-2.5 h-2.5 rounded-full bg-sage"></span>
+                DUNS HUB | 던스 스웨덴 오픈런 모음
+            </div>
+            <p class="text-xs sm:text-sm text-charcoalLight max-w-2xl mx-auto leading-relaxed">
+                ※ 실제 오픈 일정과 재고 현황은 각 판매처 사정에 따라 변동될 수 있으므로, 구매 전 해당 사이트 공지를 꼭 확인하세요.
+            </p>
+            <p class="text-[11px] text-stone-400">
+                본 대시보드에 추가한 일정, 메모, 즐겨찾기 정보는 사용자의 브라우저(로컬 스토리지)에만 안전하게 저장됩니다.
+            </p>
+        </div>
+    </footer>
+
+    <!-- 모달 1: + 일정 추가 -->
+    <div id="addScheduleModal" class="hidden fixed inset-0 z-50 bg-charcoal/50 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl shadow-2xl w-full max-w-md overflow-hidden animate-modal">
+            <div class="px-6 py-4 bg-cream border-b border-stone-200 flex items-center justify-between">
+                <h4 class="text-base font-extrabold text-charcoal flex items-center gap-2">
+                    <i class="fa-solid fa-calendar-plus text-coral"></i> 새 출시 일정 추가
+                </h4>
+                <button onclick="closeAddScheduleModal()" class="w-8 h-8 rounded-full hover:bg-stone-200 flex items-center justify-center text-stone-500">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <form id="addScheduleForm" onsubmit="submitNewSchedule(event)" class="p-6 space-y-4">
+                <div>
+                    <label class="block text-xs font-bold text-charcoal mb-1.5">판매처 / 사이트명 *</label>
+                    <input type="text" id="schStoreName" required placeholder="예: 포레포레, 해피리틀애틱" class="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 text-sm focus:outline-none focus:ring-2 focus:ring-sage/40">
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-charcoal mb-1.5">국내 / 해외 구분 *</label>
+                        <select id="schRegion" class="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-sage/40">
+                            <option value="domestic">🇰🇷 국내</option>
+                            <option value="global">🌍 해외 직구</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-charcoal mb-1.5">상태 *</label>
+                        <select id="schStatus" class="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-sage/40">
+                            <option value="오픈예정">오픈 예정</option>
+                            <option value="판매중">판매중</option>
+                            <option value="품절주의">마감/품절주의</option>
+                        </select>
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-charcoal mb-1.5">시즌명 / 드롭 제목 *</label>
+                    <input type="text" id="schSeason" required placeholder="예: 2026 Winter Collection 1차 오픈" class="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 text-sm focus:outline-none focus:ring-2 focus:ring-sage/40">
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-charcoal mb-1.5">오픈 날짜 *</label>
+                        <input type="date" id="schDate" required class="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 text-sm focus:outline-none focus:ring-2 focus:ring-sage/40">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-charcoal mb-1.5">오픈 시간 *</label>
+                        <input type="time" id="schTime" required value="10:00" class="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 text-sm focus:outline-none focus:ring-2 focus:ring-sage/40">
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-charcoal mb-1.5">일정 유형 *</label>
+                        <select id="schType" onchange="toggleOriginalOpenDateField()" class="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-sage/40">
+                            <option value="official">정식 오픈</option>
+                            <option value="restock">취소분/반품분 재입고</option>
+                        </select>
+                    </div>
+                    <div id="originalOpenDateWrapper" class="hidden">
+                        <label class="block text-xs font-bold text-charcoal mb-1.5">정식 오픈일 <span class="font-normal text-stone-400">(선택)</span></label>
+                        <input type="date" id="schOriginalOpenDate" class="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 text-sm focus:outline-none focus:ring-2 focus:ring-sage/40">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-charcoal mb-1.5">판매처 링크 (URL)</label>
+                    <input type="url" id="schUrl" placeholder="https://..." class="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 text-sm focus:outline-none focus:ring-2 focus:ring-sage/40">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-charcoal mb-1.5">메모 (선택)</label>
+                    <input type="text" id="schMemo" placeholder="예: 레디시 패턴 우선 공략!" class="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 text-sm focus:outline-none focus:ring-2 focus:ring-sage/40">
+                </div>
+                <div class="pt-2 flex gap-2">
+                    <button type="button" onclick="closeAddScheduleModal()" class="flex-1 py-2.5 rounded-xl bg-stone-100 hover:bg-stone-200 text-charcoal text-sm font-bold transition-colors">취소</button>
+                    <button type="submit" class="flex-1 py-2.5 rounded-xl bg-sage hover:bg-[#3d684a] text-white text-sm font-bold shadow-sm transition-colors">저장하기</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 모달 2: + 판매처 추가 -->
+    <div id="addStoreModal" class="hidden fixed inset-0 z-50 bg-charcoal/50 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl shadow-2xl w-full max-w-md overflow-hidden animate-modal">
+            <div class="px-6 py-4 bg-cream border-b border-stone-200 flex items-center justify-between">
+                <h4 class="text-base font-extrabold text-charcoal flex items-center gap-2">
+                    <i class="fa-solid fa-store text-sage"></i> 새 판매처 추가
+                </h4>
+                <button onclick="closeAddStoreModal()" class="w-8 h-8 rounded-full hover:bg-stone-200 flex items-center justify-center text-stone-500">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <form id="addStoreForm" onsubmit="submitNewStore(event)" class="p-6 space-y-4">
+                <div>
+                    <label class="block text-xs font-bold text-charcoal mb-1.5">판매처명 *</label>
+                    <input type="text" id="storeName" required placeholder="예: 새로운 키즈 편집샵" class="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 text-sm focus:outline-none focus:ring-2 focus:ring-sage/40">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-charcoal mb-1.5">국내 / 해외 구분 *</label>
+                    <select id="storeRegion" class="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-sage/40">
+                        <option value="domestic">🇰🇷 국내 판매처</option>
+                        <option value="global">🌍 해외 직구</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-charcoal mb-1.5">특징 태그 (쉼표로 구분)</label>
+                    <input type="text" id="storeTags" placeholder="예: 국내편집샵, 빠른배송, 정시오픈" class="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 text-sm focus:outline-none focus:ring-2 focus:ring-sage/40">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-charcoal mb-1.5">주요 안내 문구 *</label>
+                    <textarea id="storeDesc" required rows="2" placeholder="판매처 특징이나 오픈 방식을 간단히 입력하세요." class="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 text-sm focus:outline-none focus:ring-2 focus:ring-sage/40"></textarea>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-charcoal mb-1.5">사이트 URL *</label>
+                    <input type="url" id="storeUrl" required placeholder="https://..." class="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 text-sm focus:outline-none focus:ring-2 focus:ring-sage/40">
+                </div>
+                <div class="pt-2 flex gap-2">
+                    <button type="button" onclick="closeAddStoreModal()" class="flex-1 py-2.5 rounded-xl bg-stone-100 hover:bg-stone-200 text-charcoal text-sm font-bold transition-colors">취소</button>
+                    <button type="submit" class="flex-1 py-2.5 rounded-xl bg-sage hover:bg-[#3d684a] text-white text-sm font-bold shadow-sm transition-colors">추가하기</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 모달 2-2: + 중고 매물 등록 -->
+    <div id="addResaleModal" class="hidden fixed inset-0 z-50 bg-charcoal/50 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl shadow-2xl w-full max-w-md overflow-hidden animate-modal">
+            <div class="px-6 py-4 bg-cream border-b border-stone-200 flex items-center justify-between">
+                <h4 class="text-base font-extrabold text-charcoal flex items-center gap-2">
+                    <i class="fa-solid fa-recycle text-amber-600"></i> 중고 매물 등록
+                </h4>
+                <button onclick="closeAddResaleModal()" class="w-8 h-8 rounded-full hover:bg-stone-200 flex items-center justify-center text-stone-500">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <form id="addResaleForm" onsubmit="submitNewResale(event)" class="p-6 space-y-4">
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-charcoal mb-1.5">중고 플랫폼 *</label>
+                        <select id="resalePlatform" class="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-sage/40">
+                            <option value="번개장터">번개장터</option>
+                            <option value="당근마켓">당근마켓</option>
+                            <option value="중고나라/카페">중고나라/카페</option>
+                            <option value="뭉클 리마켓">뭉클 리마켓</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-charcoal mb-1.5">제품 상태 *</label>
+                        <select id="resaleCondition" class="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-sage/40">
+                            <option value="새상품(택포함)">새상품(택포함)</option>
+                            <option value="최상(1~2회 착용)">최상(1~2회 착용)</option>
+                            <option value="상(자연스러운 사용감)">상(자연스러운 사용감)</option>
+                            <option value="중(편하게 입힐용)">중(편하게 입힐용)</option>
+                        </select>
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-charcoal mb-1.5">제품명 / 패턴 *</label>
+                    <input type="text" id="resaleTitle" required placeholder="예: 던스 스웨덴 래디시 롱슬리브 98/104" class="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 text-sm focus:outline-none focus:ring-2 focus:ring-sage/40">
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-charcoal mb-1.5">사이즈 *</label>
+                        <input type="text" id="resaleSize" required placeholder="예: 86/92, 98/104" class="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 text-sm focus:outline-none focus:ring-2 focus:ring-sage/40">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-charcoal mb-1.5">판매 가격 *</label>
+                        <input type="text" id="resalePrice" required placeholder="예: 38,000원" class="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 text-sm focus:outline-none focus:ring-2 focus:ring-sage/40">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-charcoal mb-1.5">판매글 링크 (URL)</label>
+                    <input type="url" id="resaleUrl" placeholder="https://..." class="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 text-sm focus:outline-none focus:ring-2 focus:ring-sage/40">
+                </div>
+                <div class="pt-2 flex gap-2">
+                    <button type="button" onclick="closeAddResaleModal()" class="flex-1 py-2.5 rounded-xl bg-stone-100 hover:bg-stone-200 text-charcoal text-sm font-bold transition-colors">취소</button>
+                    <button type="submit" class="flex-1 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-sm font-bold shadow-sm transition-colors">등록하기</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 토스트 메시지 -->
+    <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-5 py-3 rounded-2xl bg-charcoal text-white text-xs sm:text-sm font-semibold shadow-xl flex items-center gap-2 opacity-0 pointer-events-none transition-all duration-300">
+        <i class="fa-solid fa-circle-check text-sageLight"></i>
+        <span id="toastMsg">저장되었습니다.</span>
+    </div>
+
+    <!-- 모달 3: PWA 앱 설치 가이드 -->
+    <div id="pwaGuideModal" class="hidden fixed inset-0 z-50 bg-charcoal/50 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl shadow-2xl w-full max-w-md overflow-hidden animate-modal">
+            <div class="px-6 py-4 bg-cream border-b border-stone-200 flex items-center justify-between">
+                <h4 class="text-base font-extrabold text-charcoal flex items-center gap-2">
+                    <i class="fa-solid fa-mobile-screen-button text-sage"></i> 앱 설치 가이드 (PWA)
+                </h4>
+                <button onclick="closePwaGuideModal()" class="w-8 h-8 rounded-full hover:bg-stone-200 flex items-center justify-center text-stone-500">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <div class="p-6 space-y-4 text-sm text-charcoalLight">
+                <div class="p-4 rounded-2xl bg-sageLight/50 border border-sage/20 space-y-2">
+                    <div class="font-extrabold text-sage flex items-center gap-2">
+                        <i class="fa-brands fa-apple text-base"></i> iOS (iPhone / iPad · Safari)
+                    </div>
+                    <ol class="list-decimal list-inside space-y-1 text-xs leading-relaxed text-charcoal">
+                        <li>하단 중앙의 <strong>공유(Share) <i class="fa-solid fa-arrow-up-from-bracket text-[10px]"></i></strong> 버튼을 누릅니다.</li>
+                        <li>메뉴를 아래로 내려 <strong>홈 화면에 추가</strong>를 선택합니다.</li>
+                        <li>우측 상단의 <strong>추가</strong>를 누르면 바탕화면에 앱 아이콘이 생성됩니다.</li>
+                    </ol>
+                </div>
+                <div class="p-4 rounded-2xl bg-mustardLight/60 border border-mustard/40 space-y-2">
+                    <div class="font-extrabold text-amber-800 flex items-center gap-2">
+                        <i class="fa-brands fa-android text-base"></i> Android (Chrome)
+                    </div>
+                    <ol class="list-decimal list-inside space-y-1 text-xs leading-relaxed text-charcoal">
+                        <li>상단의 <strong>앱 설치</strong> 버튼을 누르거나 우측 상단 <strong>메뉴(⋮)</strong>를 엽니다.</li>
+                        <li><strong>앱 설치</strong> 또는 <strong>홈 화면에 추가</strong>를 선택하면 설치가 완료됩니다.</li>
+                    </ol>
+                </div>
+                <button id="guideDirectInstallBtn" onclick="triggerPwaInstall()" class="hidden w-full py-2.5 rounded-xl bg-sage hover:bg-[#3d684a] text-white text-sm font-bold shadow-sm transition-colors">
+                    지금 바로 앱 설치하기
+                </button>
+                <button onclick="closePwaGuideModal()" class="w-full py-2.5 rounded-xl bg-stone-100 hover:bg-stone-200 text-charcoal text-sm font-bold transition-colors">
+                    닫기
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 모달 4: PWA 배포 파일 보기 -->
+    <div id="pwaFilesModal" class="hidden fixed inset-0 z-50 bg-charcoal/50 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl shadow-2xl w-full max-w-2xl max-h-[85vh] flex flex-col overflow-hidden animate-modal">
+            <div class="px-6 py-4 bg-cream border-b border-stone-200 flex items-center justify-between">
+                <h4 class="text-base font-extrabold text-charcoal flex items-center gap-2">
+                    <i class="fa-solid fa-code text-coral"></i> PWA 배포 파일 보기 (Netlify / Vercel용)
+                </h4>
+                <button onclick="closePwaFilesModal()" class="w-8 h-8 rounded-full hover:bg-stone-200 flex items-center justify-center text-stone-500">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <div class="p-6 overflow-y-auto space-y-5 text-xs">
+                <p class="text-charcoalLight leading-relaxed">
+                    실제 HTTPS 도메인에 배포할 때 아래 두 파일을 <code class="px-1.5 py-0.5 rounded bg-cream text-charcoal font-bold">index.html</code>과 같은 폴더에 추가하면 완벽한 프로덕션 PWA가 동작합니다.
+                </p>
+                <div class="space-y-2">
+                    <div class="flex items-center justify-between">
+                        <span class="font-extrabold text-sm text-charcoal">1. manifest.json</span>
+                        <button onclick="copySnippet('manifestSnippet')" class="px-3 py-1 rounded-lg bg-sage text-white font-bold hover:bg-[#3d684a] transition-colors">
+                            <i class="fa-regular fa-copy mr-1"></i> 복사
+                        </button>
+                    </div>
+                    <pre id="manifestSnippet" class="p-3.5 rounded-2xl bg-charcoal text-cream text-[11px] overflow-x-auto leading-relaxed">{
+  "name": "DUNS HUB | 던스 스웨덴 오픈런 모음",
+  "short_name": "DUNS HUB",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#FAF8F5",
+  "theme_color": "#4A7C59",
+  "icons": [
+    { "src": "./icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "./icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}</pre>
+                </div>
+                <div class="space-y-2">
+                    <div class="flex items-center justify-between">
+                        <span class="font-extrabold text-sm text-charcoal">2. sw.js (Service Worker)</span>
+                        <button onclick="copySnippet('swSnippet')" class="px-3 py-1 rounded-lg bg-sage text-white font-bold hover:bg-[#3d684a] transition-colors">
+                            <i class="fa-regular fa-copy mr-1"></i> 복사
+                        </button>
+                    </div>
+                    <pre id="swSnippet" class="p-3.5 rounded-2xl bg-charcoal text-cream text-[11px] overflow-x-auto leading-relaxed">const CACHE_NAME = 'duns-hub-v1';
+const ASSETS = ['./', './index.html', './manifest.json'];
+
+self.addEventListener('install', (e) => {
+  e.waitUntil(caches.open(CACHE_NAME).then((c) => c.addAll(ASSETS)));
+  self.skipWaiting();
+});
+
+self.addEventListener('fetch', (e) => {
+  e.respondWith(
+    caches.match(e.request).then((res) => res || fetch(e.request))
+  );
+});</pre>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // 1. 기본 데이터 (판매처 & 출시 일정) - 실제 접속 확인 완료
+        // ==========================================
+        const DEFAULT_STORES = [
+            {
+                id: 'st-1',
+                name: '포레포레 (Foretforet)',
+                region: 'domestic',
+                tags: ['국내편집샵', '공식수입', '정시오픈'],
+                desc: '북유럽 키즈 라이프스타일 대표 편집샵. 시즌 오픈 시 빠른 품절 주의.',
+                url: 'https://www.foretforet.com/shop/shopbrand.html?type=N&xcode=021&mcode=001&scode=090'
+            },
+            {
+                id: 'st-2',
+                name: '해피리틀애틱 (Happy Little Attic)',
+                region: 'domestic',
+                tags: ['국내편집샵', '프리뷰공개'],
+                desc: '오픈 전 프리뷰를 공개해 원하는 패턴을 미리 찜하기 좋습니다.',
+                url: 'https://happylittleattic.kr/collections/duns-sweden'
+            },
+            {
+                id: 'st-3',
+                name: '커들리버니 (Cuddly Bunny)',
+                region: 'domestic',
+                tags: ['국내편집샵', '재입고공지'],
+                desc: '던스 스웨덴 신상 오픈과 취소분/반품분 재입고가 활발한 곳.',
+                url: 'https://cuddlybunny.co.kr/product/list.html?cate_no=72'
+            },
+            {
+                id: 'st-4',
+                name: '뭉클 (mnkl.)',
+                region: 'domestic',
+                tags: ['리마켓', '레어패턴'],
+                desc: '놓친 지난 시즌 인기 패턴을 찾을 수 있는 프리미엄 키즈 리마켓.',
+                url: 'https://mnkl.co.kr/category/duns-sweden/254/'
+            },
+            {
+                id: 'st-5',
+                name: '루리 (rulii)',
+                region: 'domestic',
+                tags: ['국내편집샵', '오가닉키즈'],
+                desc: '던스 스웨덴을 비롯한 친환경 북유럽 아동복 브랜드를 모은 편집샵.',
+                url: 'https://m.rulii.co.kr/product/list_thumb.html?cate_no=338'
+            },
+            {
+                id: 'st-6',
+                name: '구름 (gurm)',
+                region: 'domestic',
+                tags: ['국내편집샵', '수입키즈'],
+                desc: '던스 스웨덴의 다양한 바디수트, 상·하의, 드레스 라인업을 만나볼 수 있는 곳.',
+                url: 'https://www.gurm.kr/product/list.html?cate_no=70'
+            },
+            {
+                id: 'st-7',
+                name: '블링앤온 (Bling&On)',
+                region: 'domestic',
+                tags: ['국내편집샵', '수입편집샵'],
+                desc: '던스 스웨덴 등 다양한 해외 수입 키즈 브랜드를 취급하는 편집샵.',
+                url: 'https://www.blingandon.com/untitled-18'
+            },
+            {
+                id: 'st-8',
+                name: 'DUNS Sweden 공식 온라인 스토어',
+                region: 'global',
+                tags: ['공식홈', '직구가능', 'DHL직배송'],
+                desc: '스웨덴 본사 공식몰. 전 사이즈와 전 패턴이 가장 먼저 출시됩니다.',
+                url: 'https://www.officialdunssweden.se/'
+            }
+        ];
+
+        const DEFAULT_SCHEDULES = [
+            {
+                id: 'sc-1',
+                storeName: 'DUNS Sweden 공식몰',
+                region: 'global',
+                status: '오픈예정',
+                season: '2026 Winter 2차 드롭 (Radish Limited)',
+                date: '2026-12-22',
+                time: '18:00',
+                type: 'official',
+                originalOpenDate: '',
+                url: 'https://www.officialdunssweden.se/',
+                memo: '한국 시간 18시 정각 오픈! $150 이하로 맞춰 직구하기'
+            },
+            {
+                id: 'sc-2',
+                storeName: '커들리버니',
+                region: 'domestic',
+                status: '오픈예정',
+                season: '2026 Winter 취소분/반품분 재입고',
+                date: '2026-12-20',
+                time: '11:00',
+                type: 'restock',
+                originalOpenDate: '2026-12-15',
+                url: 'https://cuddlybunny.co.kr/product/list.html?cate_no=72',
+                memo: '사이즈 교환 및 미입금 취소 수량 소량 오픈'
+            },
+            {
+                id: 'sc-3',
+                storeName: '포레포레',
+                region: 'domestic',
+                status: '판매중',
+                season: '2026 Winter Organic Collection',
+                date: '2026-12-18',
+                time: '10:00',
+                type: 'official',
+                originalOpenDate: '',
+                url: 'https://www.foretforet.com/shop/shopbrand.html?type=N&xcode=021&mcode=001&scode=090',
+                memo: '버섯/래디시 인기 사이즈 빠르게 품절 중'
+            },
+            {
+                id: 'sc-4',
+                storeName: '해피리틀애틱',
+                region: 'domestic',
+                status: '오픈예정',
+                season: '2026 Winter 2차 프리오더 & 본오픈',
+                date: '2026-12-24',
+                time: '10:00',
+                type: 'official',
+                originalOpenDate: '',
+                url: 'https://happylittleattic.kr/collections/duns-sweden',
+                memo: '전날 저녁 프리뷰 확인 필수'
+            },
+            {
+                id: 'sc-5',
+                storeName: '뭉클 (mnkl.)',
+                region: 'domestic',
+                status: '품절주의',
+                season: '2026 F/W 리스톡 스페셜',
+                date: '2026-12-19',
+                time: '13:00',
+                type: 'restock',
+                originalOpenDate: '2026-12-10',
+                url: 'https://mnkl.co.kr/category/duns-sweden/254/',
+                memo: '극소량 재입고로 1분 컷 예상'
+            }
+        ];
+
+        const DEFAULT_RESALES = [
+            {
+                id: 'rs-1',
+                platform: '번개장터',
+                title: '던스 스웨덴 래디시(Radish) 바디수트',
+                size: '74/80',
+                price: '32,000원',
+                condition: '최상(1~2회 착용)',
+                uploadedAt: '방금 전',
+                url: 'https://m.bunjang.co.kr/search/products?q=%EB%8D%98%EC%8A%A4%EC%8A%A4%EC%9B%A8%EB%8D%B4'
+            },
+            {
+                id: 'rs-2',
+                platform: '당근마켓',
+                title: 'DUNS Sweden 머쉬룸 긴팔 티셔츠',
+                size: '98/104',
+                price: '28,000원',
+                condition: '상(자연스러운 사용감)',
+                uploadedAt: '1시간 전',
+                url: 'https://www.daangn.com/search/%EB%8D%98%EC%8A%A4%EC%8A%A4%EC%9B%A8%EB%8D%B4'
+            },
+            {
+                id: 'rs-3',
+                platform: '중고나라/카페',
+                title: '던스 스웨덴 2026 F/W 클로버 원피스',
+                size: '86/92',
+                price: '45,000원',
+                condition: '새상품(택포함)',
+                uploadedAt: '3시간 전',
+                url: 'https://web.joongna.com/search/%EB%8D%98%EC%8A%A4%EC%8A%A4%EC%9B%A8%EB%8D%B4'
+            },
+            {
+                id: 'rs-4',
+                platform: '뭉클 리마켓',
+                title: '던스 스웨덴 올인원 점프수트 (희귀 패턴)',
+                size: '86/92',
+                price: '49,000원',
+                condition: '최상(1~2회 착용)',
+                uploadedAt: '오늘',
+                url: 'https://mnkl.co.kr/category/duns-sweden/254/'
+            }
+        ];
+
+        // ==========================================
+        // 2. 상태 관리 & 로컬 스토리지
+        // ==========================================
+        let stores = [];
+        let schedules = [];
+        let resales = [];
+        let favStores = [];
+        let savedSchedules = [];
+        let currentStoreFilter = 'all';
+        let currentResaleFilter = 'all';
+        let currentQuickTag = '';
+        let currentSearch = '';
+        let currentScheduleView = 'list';
+        let calendarYear = 2026;
+        let calendarMonth = 11; // 0-indexed (11 = 12월)
+
+        function loadData() {
+            try {
+                stores = JSON.parse(localStorage.getItem('duns_stores_v2')) || DEFAULT_STORES;
+                schedules = JSON.parse(localStorage.getItem('duns_schedules_v2')) || DEFAULT_SCHEDULES;
+                resales = JSON.parse(localStorage.getItem('duns_resales_v1')) || DEFAULT_RESALES;
+                favStores = JSON.parse(localStorage.getItem('duns_fav_stores')) || [];
+                savedSchedules = JSON.parse(localStorage.getItem('duns_saved_schedules')) || [];
+            } catch (e) {
+                stores = [...DEFAULT_STORES];
+                schedules = [...DEFAULT_SCHEDULES];
+                resales = [...DEFAULT_RESALES];
+                favStores = [];
+                savedSchedules = [];
+            }
+        }
+
+        function saveData() {
+            try {
+                localStorage.setItem('duns_stores_v2', JSON.stringify(stores));
+                localStorage.setItem('duns_schedules_v2', JSON.stringify(schedules));
+                localStorage.setItem('duns_resales_v1', JSON.stringify(resales));
+                localStorage.setItem('duns_fav_stores', JSON.stringify(favStores));
+                localStorage.setItem('duns_saved_schedules', JSON.stringify(savedSchedules));
+            } catch (e) {
+                console.warn('로컬 스토리지 저장 실패:', e);
+            }
+        }
+
+        // ==========================================
+        // 3. 초기화 & 통계 업데이트
+        // ==========================================
+        function init() {
+            loadData();
+            updateStats();
+            renderSchedules();
+            renderStores();
+            renderResales();
+            renderCalendar();
+            syncExternalResales(false);
+        }
+
+        function updateStats() {
+            const statDomestic = document.getElementById('statDomestic');
+            const statGlobal = document.getElementById('statGlobal');
+            const statSchedules = document.getElementById('statSchedules');
+            if (statDomestic) statDomestic.textContent = stores.filter(s => s.region === 'domestic').length;
+            if (statGlobal) statGlobal.textContent = stores.filter(s => s.region === 'global').length;
+            if (statSchedules) statSchedules.textContent = schedules.length;
+        }
+
+        // ==========================================
+        // 4. 필터 & 검색
+        // ==========================================
+        function switchMainTab(tab) {
+            currentQuickTag = '';
+            currentSearch = '';
+            const searchInput = document.getElementById('searchInput');
+            if (searchInput) searchInput.value = '';
+            setStoreFilter(tab);
+            applyQuickTag('');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function handleSearch() {
+            const input = document.getElementById('searchInput');
+            currentSearch = input ? input.value.trim().toLowerCase() : '';
+            renderSchedules();
+            renderStores();
+            renderResales();
+            renderCalendar();
+        }
+
+        function applyQuickTag(tag) {
+            currentQuickTag = tag;
+            document.querySelectorAll('.quick-tag-btn').forEach(btn => {
+                if (btn.dataset.tag === tag) {
+                    btn.className = 'quick-tag-btn px-3 py-1.5 rounded-full text-xs font-semibold bg-charcoal text-white transition-all shadow-xs';
+                } else {
+                    btn.className = 'quick-tag-btn px-3 py-1.5 rounded-full text-xs font-semibold bg-white hover:bg-stone-100 text-charcoal border border-stone-200 transition-all';
+                }
+            });
+            renderSchedules();
+            renderStores();
+        }
+
+        function setStoreFilter(filter) {
+            currentStoreFilter = filter;
+            document.querySelectorAll('.store-filter-btn').forEach(btn => {
+                if (btn.dataset.storeFilter === filter) {
+                    btn.className = 'store-filter-btn px-3.5 py-1.5 rounded-xl text-xs font-bold bg-charcoal text-white transition-all';
+                } else {
+                    btn.className = 'store-filter-btn px-3.5 py-1.5 rounded-xl text-xs font-bold text-charcoalLight hover:bg-stone-100 transition-all';
+                }
+            });
+            renderStores();
+        }
+
+        // ==========================================
+        // 5. 출시 일정 렌더링 (리스트 & 캘린더)
+        // ==========================================
+        function getFilteredSchedules() {
+            return schedules.filter(item => {
+                const matchSearch = !currentSearch ||
+                    item.storeName.toLowerCase().includes(currentSearch) ||
+                    item.season.toLowerCase().includes(currentSearch) ||
+                    (item.memo && item.memo.toLowerCase().includes(currentSearch));
+                const matchTag = !currentQuickTag ||
+                    item.status.includes(currentQuickTag) ||
+                    (currentQuickTag === '직구가능' && item.region === 'global') ||
+                    (currentQuickTag === '국내편집샵' && item.region === 'domestic');
+                return matchSearch && matchTag;
+            }).sort((a, b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`));
+        }
+
+        function renderSchedules() {
+            const container = document.getElementById('scheduleListView');
+            if (!container) return;
+            const list = getFilteredSchedules();
+
+            if (list.length === 0) {
+                container.innerHTML = `<div class="col-span-full bg-white rounded-3xl border border-stone-200 p-10 text-center text-sm text-charcoalLight">조건에 맞는 출시 일정이 없습니다.</div>`;
+                return;
+            }
+
+            container.innerHTML = list.map(item => {
+                const isSaved = savedSchedules.includes(item.id);
+                const statusClass = item.status === '판매중'
+                    ? 'bg-sageLight text-sage'
+                    : item.status === '품절주의'
+                        ? 'bg-mustardLight text-amber-700'
+                        : 'bg-coralLight text-coral';
+                const regionBadge = item.region === 'global'
+                    ? '<span class="px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 text-[10px] font-bold">🌍 해외 직구</span>'
+                    : '<span class="px-2 py-0.5 rounded-full bg-stone-100 text-charcoal text-[10px] font-bold">🇰🇷 국내</span>';
+                const originalOpenHtml = (item.type === 'restock' && item.originalOpenDate)
+                    ? `<div class="text-[11px] font-semibold text-amber-700 bg-mustardLight/80 border border-mustard/40 rounded-lg px-2.5 py-1 inline-flex items-center gap-1 mb-1">
+                        <i class="fa-regular fa-clock"></i> 정식 오픈일: ${item.originalOpenDate}
+                       </div>`
+                    : '';
+
+                return `
+                <article class="bg-white rounded-3xl border border-stone-200/80 shadow-xs hover:shadow-md transition-all p-5 flex flex-col justify-between gap-4">
+                    <div class="space-y-2.5">
+                        <div class="flex items-start justify-between gap-2">
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                <span class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold ${statusClass}">${item.status}</span>
+                                ${regionBadge}
+                                ${item.type === 'restock' ? '<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold">재입고</span>' : ''}
+                            </div>
+                            <button onclick="toggleSaveSchedule('${item.id}')" class="w-8 h-8 rounded-full hover:bg-cream flex items-center justify-center transition-colors" title="관심 일정 저장">
+                                <i class="${isSaved ? 'fa-solid text-mustard' : 'fa-regular text-stone-300'} fa-star text-base"></i>
+                            </button>
+                        </div>
+                        <div>
+                            <div class="text-xs font-bold text-sage">${item.storeName}</div>
+                            <h4 class="text-base font-extrabold text-charcoal mt-0.5 leading-snug">${item.season}</h4>
+                        </div>
+                        <div class="pt-1 space-y-1">
+                            ${originalOpenHtml}
+                            <div class="flex items-center gap-2 text-sm font-bold text-charcoal">
+                                <i class="fa-regular fa-calendar text-coral"></i>
+                                <span>${item.date}</span>
+                                <span class="text-sage">${item.time}</span>
+                            </div>
+                        </div>
+                        ${item.memo ? `<p class="text-xs text-charcoalLight bg-cream rounded-xl px-3 py-2">${item.memo}</p>` : ''}
+                    </div>
+                    <div class="flex items-center gap-2 pt-2 border-t border-stone-100">
+                        <a href="${normalizeUrl(item.url)}" onclick="return handleSiteLinkClick(event, '${item.url || ''}')" target="_blank" rel="noopener noreferrer" class="flex-1 py-2 rounded-xl bg-charcoal hover:bg-sage text-white text-xs font-bold text-center transition-colors">
+                            사이트 이동 <i class="fa-solid fa-arrow-up-right-from-square text-[10px] ml-1"></i>
+                        </a>
+                        <button onclick="deleteSchedule('${item.id}')" class="w-9 h-9 rounded-xl bg-stone-100 hover:bg-coralLight text-stone-400 hover:text-coral flex items-center justify-center transition-colors" title="일정 삭제">
+                            <i class="fa-regular fa-trash-can text-xs"></i>
+                        </button>
+                    </div>
+                </article>`;
+            }).join('');
+        }
+
+        function toggleSaveSchedule(id) {
+            if (savedSchedules.includes(id)) {
+                savedSchedules = savedSchedules.filter(x => x !== id);
+                showToast('관심 일정에서 해제되었습니다.');
+            } else {
+                savedSchedules.push(id);
+                showToast('관심 일정으로 저장되었습니다! ★');
+            }
+            saveData();
+            renderSchedules();
+        }
+
+        function deleteSchedule(id) {
+            schedules = schedules.filter(item => item.id !== id);
+            savedSchedules = savedSchedules.filter(x => x !== id);
+            saveData();
+            updateStats();
+            renderSchedules();
+            renderCalendar();
+            showToast('일정이 삭제되었습니다.');
+        }
+
+        function switchScheduleView(view) {
+            currentScheduleView = view;
+            const listView = document.getElementById('scheduleListView');
+            const calView = document.getElementById('scheduleCalendarView');
+            const listBtn = document.getElementById('viewListBtn');
+            const calBtn = document.getElementById('viewCalendarBtn');
+
+            if (view === 'list') {
+                listView.classList.remove('hidden');
+                calView.classList.add('hidden');
+                listBtn.className = 'px-3 py-1.5 rounded-xl text-xs font-bold bg-sage text-white transition-all flex items-center gap-1.5';
+                calBtn.className = 'px-3 py-1.5 rounded-xl text-xs font-bold text-charcoalLight hover:bg-stone-100 transition-all flex items-center gap-1.5';
+            } else {
+                listView.classList.add('hidden');
+                calView.classList.remove('hidden');
+                calBtn.className = 'px-3 py-1.5 rounded-xl text-xs font-bold bg-sage text-white transition-all flex items-center gap-1.5';
+                listBtn.className = 'px-3 py-1.5 rounded-xl text-xs font-bold text-charcoalLight hover:bg-stone-100 transition-all flex items-center gap-1.5';
+                renderCalendar();
+            }
+        }
+
+        function changeCalendarMonth(delta) {
+            calendarMonth += delta;
+            if (calendarMonth < 0) {
+                calendarMonth = 11;
+                calendarYear--;
+            } else if (calendarMonth > 11) {
+                calendarMonth = 0;
+                calendarYear++;
+            }
+            renderCalendar();
+        }
+
+        function renderCalendar() {
+            const grid = document.getElementById('calendarGrid');
+            const label = document.getElementById('calendarMonthLabel');
+            if (!grid || !label) return;
+
+            label.textContent = `${calendarYear}년 ${calendarMonth + 1}월`;
+            const firstDay = new Date(calendarYear, calendarMonth, 1).getDay();
+            const daysInMonth = new Date(calendarYear, calendarMonth + 1, 0).getDate();
+            const list = getFilteredSchedules();
+
+            let html = '';
+            for (let i = 0; i < firstDay; i++) {
+                html += `<div class="h-14 sm:h-20 rounded-xl bg-cream/40"></div>`;
+            }
+
+            for (let d = 1; d <= daysInMonth; d++) {
+                const dateStr = `${calendarYear}-${String(calendarMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+                const dayEvents = list.filter(item => item.date === dateStr);
+                const hasEvents = dayEvents.length > 0;
+                html += `
+                <button onclick="showCalendarDayDetail('${dateStr}')" class="h-14 sm:h-20 rounded-xl p-1 sm:p-1.5 border text-left flex flex-col justify-between transition-all ${hasEvents ? 'bg-sageLight/50 border-sage/30 hover:bg-sageLight' : 'bg-white border-stone-100 hover:bg-cream'}">
+                    <span class="text-xs font-bold ${hasEvents ? 'text-sage' : 'text-charcoalLight'}">${d}</span>
+                    <div class="flex flex-wrap gap-0.5">
+                        ${dayEvents.slice(0, 3).map(ev => `<span class="w-1.5 h-1.5 rounded-full ${ev.type === 'restock' ? 'bg-mustard' : 'bg-coral'}"></span>`).join('')}
+                        ${dayEvents.length > 3 ? `<span class="text-[9px] font-bold text-charcoalLight">+${dayEvents.length - 3}</span>` : ''}
+                    </div>
+                </button>`;
+            }
+            grid.innerHTML = html;
+        }
+
+        function showCalendarDayDetail(dateStr) {
+            const detailBox = document.getElementById('calendarDayDetail');
+            const titleEl = document.getElementById('calendarDayDetailTitle');
+            const listEl = document.getElementById('calendarDayDetailList');
+            if (!detailBox || !titleEl || !listEl) return;
+
+            const events = getFilteredSchedules().filter(item => item.date === dateStr);
+            titleEl.textContent = `${dateStr} 일정 (${events.length}건)`;
+            detailBox.classList.remove('hidden');
+
+            if (events.length === 0) {
+                listEl.innerHTML = `<p class="text-xs text-charcoalLight">등록된 일정이 없습니다.</p>`;
+                return;
+            }
+
+            listEl.innerHTML = events.map(ev => `
+                <div class="p-3 rounded-2xl bg-cream border border-stone-200/70 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div class="space-y-1">
+                        ${(ev.type === 'restock' && ev.originalOpenDate) ? `<div class="text-[10px] font-bold text-amber-700"><i class="fa-regular fa-clock"></i> 정식 오픈일: ${ev.originalOpenDate}</div>` : ''}
+                        <div class="text-xs font-bold text-sage">${ev.storeName} · ${ev.time}</div>
+                        <div class="text-sm font-extrabold text-charcoal">${ev.season}</div>
+                    </div>
+                    <a href="${normalizeUrl(ev.url)}" onclick="return handleSiteLinkClick(event, '${ev.url || ''}')" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-xl bg-charcoal text-white text-xs font-bold text-center hover:bg-sage transition-colors shrink-0">
+                        바로가기
+                    </a>
+                </div>
+            `).join('');
+        }
+
+        // ==========================================
+        // 6. 판매처 디렉토리 렌더링
+        // ==========================================
+        function renderStores() {
+            const grid = document.getElementById('storeGrid');
+            if (!grid) return;
+
+            const filtered = stores.filter(store => {
+                const matchRegion = currentStoreFilter === 'all' || store.region === currentStoreFilter;
+                const matchSearch = !currentSearch ||
+                    store.name.toLowerCase().includes(currentSearch) ||
+                    store.desc.toLowerCase().includes(currentSearch) ||
+                    store.tags.some(t => t.toLowerCase().includes(currentSearch));
+                const matchTag = !currentQuickTag ||
+                    store.tags.some(t => t.includes(currentQuickTag)) ||
+                    (currentQuickTag === '직구가능' && store.region === 'global');
+                return matchRegion && matchSearch && matchTag;
+            });
+
+            if (filtered.length === 0) {
+                grid.innerHTML = `<div class="col-span-full bg-white rounded-3xl border border-stone-200 p-10 text-center text-sm text-charcoalLight">조건에 맞는 판매처가 없습니다.</div>`;
+                return;
+            }
+
+            grid.innerHTML = filtered.map(store => {
+                const isFav = favStores.includes(store.id);
+                const regionBadge = store.region === 'global'
+                    ? '<span class="px-2.5 py-0.5 rounded-full bg-coralLight text-coral text-[11px] font-bold">🌍 해외 직구</span>'
+                    : '<span class="px-2.5 py-0.5 rounded-full bg-sageLight text-sage text-[11px] font-bold">🇰🇷 국내 판매처</span>';
+                return `
+                <article class="bg-white rounded-3xl border border-stone-200/80 shadow-xs hover:shadow-md transition-all p-5 flex flex-col justify-between gap-4">
+                    <div class="space-y-3">
+                        <div class="flex items-center justify-between gap-2">
+                            ${regionBadge}
+                            <button onclick="toggleFavStore('${store.id}')" class="w-8 h-8 rounded-full hover:bg-cream flex items-center justify-center transition-colors" title="판매처 찜하기">
+                                <i class="${isFav ? 'fa-solid text-coral' : 'fa-regular text-stone-300'} fa-heart text-base"></i>
+                            </button>
+                        </div>
+                        <div>
+                            <h4 class="text-base font-extrabold text-charcoal">${store.name}</h4>
+                            <p class="text-xs text-charcoalLight mt-1 leading-relaxed">${store.desc}</p>
+                        </div>
+                        <div class="flex flex-wrap gap-1.5">
+                            ${store.tags.map(tag => `<span class="px-2 py-0.5 rounded-lg bg-cream text-charcoalLight text-[11px] font-semibold">#${tag}</span>`).join('')}
+                        </div>
+                    </div>
+                    <a href="${normalizeUrl(store.url)}" onclick="return handleSiteLinkClick(event, '${store.url || ''}')" target="_blank" rel="noopener noreferrer" class="w-full py-2.5 rounded-xl bg-sageLight hover:bg-sage text-sage hover:text-white text-xs font-extrabold text-center transition-colors">
+                        판매처 방문하기 <i class="fa-solid fa-arrow-up-right-from-square text-[10px] ml-1"></i>
+                    </a>
+                </article>`;
+            }).join('');
+        }
+
+        function toggleFavStore(id) {
+            if (favStores.includes(id)) {
+                favStores = favStores.filter(x => x !== id);
+                showToast('즐겨찾기에서 해제되었습니다.');
+            } else {
+                favStores.push(id);
+                showToast('즐겨찾는 판매처로 저장되었습니다!');
+            }
+            saveData();
+            renderStores();
+        }
+
+        // ==========================================
+        // 6-2. 중고거래 & 리마켓 신규 매물 렌더링
+        // ==========================================
+        function setResaleFilter(filter) {
+            currentResaleFilter = filter;
+            document.querySelectorAll('.resale-filter-btn').forEach(btn => {
+                if (btn.dataset.resaleFilter === filter) {
+                    btn.className = 'resale-filter-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-charcoal text-white transition-all whitespace-nowrap';
+                } else {
+                    btn.className = 'resale-filter-btn px-3 py-1.5 rounded-xl text-xs font-bold text-charcoalLight hover:bg-stone-100 transition-all whitespace-nowrap';
+                }
+            });
+            renderResales();
+        }
+
+        function renderResales() {
+            const grid = document.getElementById('resaleGrid');
+            if (!grid) return;
+
+            const filtered = resales.filter(item => {
+                const matchPlatform = currentResaleFilter === 'all' || item.platform === currentResaleFilter;
+                const matchSearch = !currentSearch ||
+                    item.title.toLowerCase().includes(currentSearch) ||
+                    item.platform.toLowerCase().includes(currentSearch) ||
+                    item.size.toLowerCase().includes(currentSearch);
+                return matchPlatform && matchSearch;
+            });
+
+            if (filtered.length === 0) {
+                grid.innerHTML = `<div class="col-span-full bg-white rounded-3xl border border-stone-200 p-10 text-center text-sm text-charcoalLight">조건에 맞는 중고 매물이 없습니다.</div>`;
+                return;
+            }
+
+            grid.innerHTML = filtered.map(item => {
+                const badgeColor = item.platform === '번개장터'
+                    ? 'bg-rose-50 text-rose-600'
+                    : item.platform === '당근마켓'
+                        ? 'bg-orange-50 text-orange-600'
+                        : item.platform === '뭉클 리마켓'
+                            ? 'bg-sageLight text-sage'
+                            : 'bg-emerald-50 text-emerald-700';
+
+                return `
+                <article class="bg-white rounded-3xl border border-stone-200/80 shadow-xs hover:shadow-md transition-all p-5 flex flex-col justify-between gap-3">
+                    <div class="space-y-2.5">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold ${badgeColor}">${item.platform}</span>
+                            <span class="text-[11px] font-medium text-stone-400">${item.uploadedAt}</span>
+                        </div>
+                        <h4 class="text-sm sm:text-base font-extrabold text-charcoal leading-snug">${item.title}</h4>
+                        <div class="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold">
+                            <span class="px-2 py-0.5 rounded-lg bg-cream text-charcoal">사이즈: ${item.size}</span>
+                            <span class="px-2 py-0.5 rounded-lg bg-amber-50 text-amber-800">${item.condition}</span>
+                        </div>
+                        <div class="text-base font-extrabold text-coral pt-0.5">${item.price}</div>
+                    </div>
+                    <div class="flex items-center gap-2 pt-2 border-t border-stone-100">
+                        <a href="${normalizeUrl(item.url)}" onclick="return handleSiteLinkClick(event, '${item.url || ''}')" target="_blank" rel="noopener noreferrer" class="flex-1 py-2 rounded-xl bg-charcoal hover:bg-amber-600 text-white text-xs font-bold text-center transition-colors">
+                            매물 보러가기 <i class="fa-solid fa-arrow-up-right-from-square text-[10px] ml-1"></i>
+                        </a>
+                        <button onclick="deleteResale('${item.id}')" class="w-9 h-9 rounded-xl bg-stone-100 hover:bg-coralLight text-stone-400 hover:text-coral flex items-center justify-center transition-colors" title="매물 삭제">
+                            <i class="fa-regular fa-trash-can text-xs"></i>
+                        </button>
+                    </div>
+                </article>`;
+            }).join('');
+        }
+
+        function openAddResaleModal() {
+            document.getElementById('addResaleModal').classList.remove('hidden');
+        }
+        function closeAddResaleModal() {
+            document.getElementById('addResaleModal').classList.add('hidden');
+        }
+        function submitNewResale(e) {
+            e.preventDefault();
+            const newItem = {
+                id: 'rs-' + Date.now(),
+                platform: document.getElementById('resalePlatform').value,
+                condition: document.getElementById('resaleCondition').value,
+                title: document.getElementById('resaleTitle').value.trim(),
+                size: document.getElementById('resaleSize').value.trim(),
+                price: document.getElementById('resalePrice').value.trim(),
+                uploadedAt: '방금 전',
+                url: document.getElementById('resaleUrl').value.trim() || '#'
+            };
+            resales.unshift(newItem);
+            saveData();
+            renderResales();
+            e.target.reset();
+            closeAddResaleModal();
+            showToast('새 중고 매물이 등록되었습니다!');
+        }
+        function deleteResale(id) {
+            resales = resales.filter(item => item.id !== id);
+            saveData();
+            renderResales();
+            showToast('중고 매물이 삭제되었습니다.');
+        }
+
+        // 외부 자동 수집 파일(resales.json) 연동
+        async function syncExternalResales(showNotify = false) {
+            const statusEl = document.getElementById('resaleSyncStatus');
+            try {
+                const res = await fetch('./resales.json?t=' + Date.now());
+                if (!res.ok) throw new Error('resales.json 파일 없음');
+                const data = await res.json();
+                if (Array.isArray(data.items) && data.items.length > 0) {
+                    const userItems = resales.filter(item => !String(item.id).startsWith('auto-'));
+                    resales = [...data.items, ...userItems];
+                    saveData();
+                    renderResales();
+                    if (statusEl) {
+                        statusEl.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500"></span><span>최신 자동 수집 완료 (${data.updatedAt || '방금 전'} · ${data.items.length}건)</span>`;
+                    }
+                    if (showNotify) showToast(`중고 매물 ${data.items.length}건을 자동으로 불러왔습니다!`);
+                }
+            } catch (err) {
+                if (statusEl) {
+                    statusEl.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-400"></span><span>로컬 기본 데이터 표시 중 (자동 수집 파일 <code class="px-1 py-0.5 rounded bg-cream text-charcoal">resales.json</code>이 같은 폴더에 있으면 자동 반영됩니다)</span>`;
+                }
+                if (showNotify) showToast('아직 resales.json 파일이 없습니다. crawler.py를 실행해 생성해 주세요.');
+            }
+        }
+
+        function openAddScheduleModal() {
+            document.getElementById('addScheduleModal').classList.remove('hidden');
+        }
+        function closeAddScheduleModal() {
+            document.getElementById('addScheduleModal').classList.add('hidden');
+        }
+        function toggleOriginalOpenDateField() {
+            const type = document.getElementById('schType').value;
+            const wrapper = document.getElementById('originalOpenDateWrapper');
+            if (type === 'restock') {
+                wrapper.classList.remove('hidden');
+            } else {
+                wrapper.classList.add('hidden');
+            }
+        }
+        function submitNewSchedule(e) {
+            e.preventDefault();
+            const newItem = {
+                id: 'sc-' + Date.now(),
+                storeName: document.getElementById('schStoreName').value.trim(),
+                region: document.getElementById('schRegion').value,
+                status: document.getElementById('schStatus').value,
+                season: document.getElementById('schSeason').value.trim(),
+                date: document.getElementById('schDate').value,
+                time: document.getElementById('schTime').value,
+                type: document.getElementById('schType').value,
+                originalOpenDate: document.getElementById('schOriginalOpenDate').value,
+                url: document.getElementById('schUrl').value.trim() || '#',
+                memo: document.getElementById('schMemo').value.trim()
+            };
+            schedules.push(newItem);
+            saveData();
+            updateStats();
+            renderSchedules();
+            renderCalendar();
+            e.target.reset();
+            closeAddScheduleModal();
+            showToast('새 출시 일정이 추가되었습니다!');
+        }
+
+        function openAddStoreModal() {
+            document.getElementById('addStoreModal').classList.remove('hidden');
+        }
+        function closeAddStoreModal() {
+            document.getElementById('addStoreModal').classList.add('hidden');
+        }
+        function submitNewStore(e) {
+            e.preventDefault();
+            const tagsRaw = document.getElementById('storeTags').value;
+            const newStore = {
+                id: 'st-' + Date.now(),
+                name: document.getElementById('storeName').value.trim(),
+                region: document.getElementById('storeRegion').value,
+                tags: tagsRaw ? tagsRaw.split(',').map(t => t.trim()).filter(Boolean) : ['신규판매처'],
+                desc: document.getElementById('storeDesc').value.trim(),
+                url: document.getElementById('storeUrl').value.trim()
+            };
+            stores.push(newStore);
+            saveData();
+            updateStats();
+            renderStores();
+            e.target.reset();
+            closeAddStoreModal();
+            showToast('새 판매처가 추가되었습니다!');
+        }
+
+        // ==========================================
+        // 8. 아코디언 & 토스트
+        // ==========================================
+        function normalizeUrl(rawUrl) {
+            if (!rawUrl || !rawUrl.trim() || rawUrl.trim() === '#') return '#';
+            const trimmed = rawUrl.trim();
+            if (/^https?:\/\//i.test(trimmed)) return trimmed;
+            return 'https://' + trimmed;
+        }
+
+        function handleSiteLinkClick(e, rawUrl) {
+            const normalized = normalizeUrl(rawUrl);
+            if (normalized === '#') {
+                e.preventDefault();
+                showToast('등록된 사이트 링크가 없습니다.');
+                return false;
+            }
+            return true;
+        }
+
+        function toggleAccordion(btn) {
+            const item = btn.closest('.accordion-item');
+            if (item) item.classList.toggle('open');
+        }
+
+        let toastTimer = null;
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            const toastMsg = document.getElementById('toastMsg');
+            if (!toast || !toastMsg) return;
+            toastMsg.textContent = msg;
+            toast.classList.remove('opacity-0', 'pointer-events-none');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toast.classList.add('opacity-0', 'pointer-events-none');
+            }, 2500);
+        }
+
+        // ==========================================
+        // 9. PWA 초기화
+        // ==========================================
+        let deferredPrompt = null;
+
+        function initPWA() {
+            if ('serviceWorker' in navigator) {
+                navigator.serviceWorker.register('./sw.js')
+                    .then((reg) => console.info('[DUNS HUB PWA] Service Worker 등록 완료:', reg.scope))
+                    .catch((err) => console.info('[DUNS HUB PWA] Service Worker 등록 생략:', err));
+            }
+
+            window.addEventListener('beforeinstallprompt', (e) => {
+                e.preventDefault();
+                deferredPrompt = e;
+                document.getElementById('pwaInstallBanner').classList.remove('hidden');
+                document.getElementById('guideDirectInstallBtn').classList.remove('hidden');
+            });
+
+            const updateOnlineStatus = () => {
+                const banner = document.getElementById('offlineBanner');
+                if (navigator.onLine) {
+                    banner.classList.add('hidden');
+                } else {
+                    banner.classList.remove('hidden');
+                }
+            };
+            window.addEventListener('online', () => {
+                updateOnlineStatus();
+                showToast('다시 온라인에 연결되었습니다!');
+            });
+            window.addEventListener('offline', () => {
+                updateOnlineStatus();
+                showToast('오프라인 상태로 전환되었습니다.');
+            });
+            updateOnlineStatus();
+        }
+
+        async function triggerPwaInstall() {
+            if (!deferredPrompt) {
+                openPwaGuideModal();
+                return;
+            }
+            deferredPrompt.prompt();
+            const { outcome } = await deferredPrompt.userChoice;
+            if (outcome === 'accepted') {
+                showToast('DUNS HUB 앱이 홈 화면에 설치되었습니다!');
+                dismissInstallBanner();
+            }
+            deferredPrompt = null;
+        }
+
+        function dismissInstallBanner() {
+            document.getElementById('pwaInstallBanner').classList.add('hidden');
+        }
+        function openPwaGuideModal() {
+            document.getElementById('pwaGuideModal').classList.remove('hidden');
+        }
+        function closePwaGuideModal() {
+            document.getElementById('pwaGuideModal').classList.add('hidden');
+        }
+        function openPwaFilesModal() {
+            document.getElementById('pwaFilesModal').classList.remove('hidden');
+        }
+        function closePwaFilesModal() {
+            document.getElementById('pwaFilesModal').classList.add('hidden');
+        }
+        function copySnippet(elementId) {
+            const text = document.getElementById(elementId).innerText;
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            document.body.removeChild(ta);
+            showToast('코드가 클립보드에 복사되었습니다!');
+        }
+
+        window.onload = () => {
+            init();
+            initPWA();
+        };
+    </script>
+</body>
+</html>

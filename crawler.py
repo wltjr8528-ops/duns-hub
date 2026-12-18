@@ -1,4 +1,5 @@
 import json
+import re
 import urllib.request
 import urllib.parse
 from datetime import datetime, timezone, timedelta
@@ -7,11 +8,11 @@ KST = timezone(timedelta(hours=9))
 
 
 def fetch_bunjang(keyword="던스스웨덴", limit=12):
-    """번개장터 최신 검색 API에서 매물을 수집합니다."""
+    """당근마켓/번개장터 모바일 웹 페이지에서 매물을 수집합니다."""
     query = urllib.parse.quote(keyword)
     endpoints = [
-        f"https://api.bunjang.co.kr/api/1/find_v3.json?q={query}&order=date&page=0&n={limit}",
-        f"https://api.bunjang.co.kr/api/pms/v1/search/products?q={query}&order=date&page=0&n={limit}",
+        f"https://www.daangn.com/kr/buy-sell/?search={query}",
+        f"https://m.bunjang.co.kr/search/products?q={query}",
     ]
     headers = {
         "User-Agent": (
@@ -19,10 +20,9 @@ def fetch_bunjang(keyword="던스스웨덴", limit=12):
             "AppleWebKit/537.36 (KHTML, like Gecko) "
             "Chrome/131.0.0.0 Safari/537.36"
         ),
-        "Accept": "application/json, text/plain, */*",
+        "Accept": "text/html,application/xhtml+xml,application/json;q=0.9,*/*;q=0.8",
         "Accept-Language": "ko-KR,ko;q=0.9,en-US;q=0.8",
         "Referer": "https://m.bunjang.co.kr/",
-        "Origin": "https://m.bunjang.co.kr",
     }
 
     items = []
@@ -31,24 +31,103 @@ def fetch_bunjang(keyword="던스스웨덴", limit=12):
         req = urllib.request.Request(url, headers=headers)
         try:
             with urllib.request.urlopen(req, timeout=15) as resp:
-                data = json.loads(resp.read().decode("utf-8"))
-                product_list = data.get("list") or data.get("data", {}).get("list") or []
-                for p in product_list:
-                    pid = p.get("pid") or p.get("id")
-                    if not pid:
-                        continue
-                    name = p.get("name") or p.get("title") or "던스 스웨덴 상품"
-                    price_raw = p.get("price", "0")
-                    try:
-                        price = f"{int(price_raw):,}원"
-                    except (ValueError, TypeError):
-                        price = f"{price_raw}원"
+                raw_text = resp.read().decode("utf-8", errors="ignore")
+                print(f"[진단] 응답 수신 ({len(raw_text)} bytes): {url}")
 
+                # 1) __NEXT_DATA__ JSON 추출
+                match = re.search(
+                    r'<script id="__NEXT_DATA__" type="application/json">(.*?)</script>',
+                    raw_text,
+                    re.S,
+                )
+                if match:
+                    next_data = json.loads(match.group(1))
+                    # 페이지 JSON 전체에서 pid, name, price를 가진 상품 객체 탐색
+                    stack = [next_data]
+                    seen = set()
+                    while stack and len(items) < limit:
+                        node = stack.pop()
+                        if isinstance(node, dict):
+                            pid = node.get("pid") or node.get("productId")
+                            name = node.get("name") or node.get("title")
+                            price_raw = node.get("price")
+                            if pid and name and price_raw is not None and str(pid) not in seen:
+                                seen.add(str(pid))
+                                try:
+                                    price = f"{int(price_raw):,}원"
+                                except (ValueError, TypeError):
+                                    price = f"{price_raw}원"
+                                items.append(
+                                    {
+                                        "id": f"auto-bj-{pid}",
+                                        "platform": "번개장터",
+                                        "title": str(name),
+                                        "size": "본문 확인",
+                                        "price": price,
+                                        "condition": "중고(자동수집)",
+                                        "uploadedAt": "최신",
+                                        "url": f"https://m.bunjang.co.kr/products/{pid}",
+                                    }
+                                )
+                            else:
+                                stack.extend(node.values())
+                        elif isinstance(node, list):
+                            stack.extend(node)
+                    if items:
+                        return items, ""
+
+                # 2) __NEXT_DATA__가 없거나 구조가 다를 때 HTML에서 /products/{pid} 직접 추출
+                seen = set()
+                if "daangn.com" in url:
+                    # 당근마켓 JSON-LD 또는 일반 링크/스크립트 데이터 추출
+                    for m in re.finditer(
+                        r'href="(/kr/buy-sell/[^"]+-[0-9a-zA-Z]+/)"[^>]*>(.*?)</a>',
+                        raw_text,
+                        re.S,
+                    ):
+                        href = m.group(1)
+                        if href in seen:
+                            continue
+                        seen.add(href)
+                        block = re.sub(r"<[^>]+>", " ", m.group(2))
+                        block = re.sub(r"\s+", " ", block).strip()
+                        if not block or len(block) < 3:
+                            continue
+                        price_m = re.search(r"([\d,]+)\s*원", block)
+                        price = price_m.group(0) if price_m else "가격 본문 확인"
+                        title = block.replace(price, "").strip()[:60] if price_m else block[:60]
+                        items.append(
+                            {
+                                "id": f"auto-dg-{abs(hash(href)) % 100000000}",
+                                "platform": "당근마켓",
+                                "title": title,
+                                "size": "본문 확인",
+                                "price": price,
+                                "condition": "중고(자동수집)",
+                                "uploadedAt": "최신",
+                                "url": f"https://www.daangn.com{href}",
+                            }
+                        )
+                        if len(items) >= limit:
+                            break
+                    if items:
+                        return items, ""
+
+                for m in re.finditer(r'href="/products/(\d+)[^"]*"[^>]*>(.*?)</a>', raw_text, re.S):
+                    pid = m.group(1)
+                    if pid in seen:
+                        continue
+                    seen.add(pid)
+                    block = re.sub(r"<[^>]+>", " ", m.group(2))
+                    block = re.sub(r"\s+", " ", block).strip()
+                    price_m = re.search(r"([\d,]+)\s*원", block)
+                    price = price_m.group(0) if price_m else "가격 본문 확인"
+                    title = block[:60] if block else f"던스 스웨덴 상품 ({pid})"
                     items.append(
                         {
                             "id": f"auto-bj-{pid}",
                             "platform": "번개장터",
-                            "title": name,
+                            "title": title,
                             "size": "본문 확인",
                             "price": price,
                             "condition": "중고(자동수집)",
@@ -56,11 +135,14 @@ def fetch_bunjang(keyword="던스스웨덴", limit=12):
                             "url": f"https://m.bunjang.co.kr/products/{pid}",
                         }
                     )
+                    if len(items) >= limit:
+                        break
                 if items:
                     return items, ""
+                print(f"[진단] '{keyword}' HTML 내에서 상품 패턴을 찾지 못했습니다.")
         except Exception as e:
             error_msg = str(e)
-            print(f"[경고] 번개장터 수집 실패 ({keyword} / {url}): {e}")
+            print(f"[경고] 수집 실패 ({keyword} / {url}): {e}")
     return items, error_msg
 
 

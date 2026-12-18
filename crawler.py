@@ -66,78 +66,42 @@ def fetch_daangn(keyword="던스스웨덴", limit=4):
 
 
 def fetch_bunjang(keyword="던스스웨덴", limit=2):
-    """번개장터 검색 페이지에서 매물을 수집합니다."""
+    """번개장터 공식 검색 API(JSON)에서 매물을 수집합니다."""
     query = urllib.parse.quote(keyword)
-    url = f"https://m.bunjang.co.kr/search/products?q={query}"
+    url = f"https://api.bunjang.co.kr/api/1/find_v2.json?q={query}&order=date&page=0&n={limit * 3}"
     items = []
     seen = set()
     req = urllib.request.Request(url, headers=_make_headers("https://m.bunjang.co.kr/"))
     try:
         with urllib.request.urlopen(req, timeout=15) as resp:
-            raw_text = resp.read().decode("utf-8", errors="ignore")
-            match = re.search(
-                r'<script id="__NEXT_DATA__" type="application/json">(.*?)</script>',
-                raw_text,
-                re.S,
-            )
-            if match:
-                next_data = json.loads(match.group(1))
-                stack = [next_data]
-                while stack and len(items) < limit:
-                    node = stack.pop()
-                    if isinstance(node, dict):
-                        pid = node.get("pid") or node.get("productId")
-                        name = node.get("name") or node.get("title")
-                        price_raw = node.get("price")
-                        if pid and name and price_raw is not None and str(pid) not in seen:
-                            seen.add(str(pid))
-                            try:
-                                price = f"{int(price_raw):,}원"
-                            except (ValueError, TypeError):
-                                price = f"{price_raw}원"
-                            items.append(
-                                {
-                                    "id": f"auto-bj-{pid}",
-                                    "platform": "번개장터",
-                                    "title": str(name),
-                                    "size": "본문 확인",
-                                    "price": price,
-                                    "condition": "중고(자동수집)",
-                                    "uploadedAt": "최신",
-                                    "url": f"https://m.bunjang.co.kr/products/{pid}",
-                                }
-                            )
-                        else:
-                            stack.extend(node.values())
-                    elif isinstance(node, list):
-                        stack.extend(node)
-            if not items:
-                for m in re.finditer(r'href="/products/(\d+)[^"]*"[^>]*>(.*?)</a>', raw_text, re.S):
-                    pid = m.group(1)
-                    if pid in seen:
-                        continue
-                    seen.add(pid)
-                    block = re.sub(r"<[^>]+>", " ", m.group(2))
-                    block = re.sub(r"\s+", " ", block).strip()
-                    price_m = re.search(r"([\d,]+)\s*원", block)
-                    price = price_m.group(0) if price_m else "가격 본문 확인"
-                    title = block[:60] if block else f"던스 스웨덴 상품 ({pid})"
-                    items.append(
-                        {
-                            "id": f"auto-bj-{pid}",
-                            "platform": "번개장터",
-                            "title": title,
-                            "size": "본문 확인",
-                            "price": price,
-                            "condition": "중고(자동수집)",
-                            "uploadedAt": "최신",
-                            "url": f"https://m.bunjang.co.kr/products/{pid}",
-                        }
-                    )
-                    if len(items) >= limit:
-                        break
+            data = json.loads(resp.read().decode("utf-8", errors="ignore"))
+            for node in data.get("list", []):
+                pid = node.get("pid")
+                name = node.get("name")
+                price_raw = node.get("price")
+                if not pid or not name or str(pid) in seen:
+                    continue
+                seen.add(str(pid))
+                try:
+                    price = f"{int(price_raw):,}원" if price_raw is not None else "가격 본문 확인"
+                except (ValueError, TypeError):
+                    price = f"{price_raw}원"
+                items.append(
+                    {
+                        "id": f"auto-bj-{pid}",
+                        "platform": "번개장터",
+                        "title": str(name).strip()[:60],
+                        "size": "본문 확인",
+                        "price": price,
+                        "condition": "중고(자동수집)",
+                        "uploadedAt": "최신",
+                        "url": f"https://m.bunjang.co.kr/products/{pid}",
+                    }
+                )
+                if len(items) >= limit:
+                    break
     except Exception as e:
-        print(f"[경고] 번개장터 수집 실패 ({keyword}): {e}")
+        print(f"[경고] 번개장터 API 수집 실패 ({keyword}): {e}")
     return items
 
 
@@ -191,25 +155,31 @@ def fetch_mnkl(limit=2):
     try:
         with urllib.request.urlopen(req, timeout=15) as resp:
             raw_text = resp.read().decode("utf-8", errors="ignore")
+            # 카페24 기본 상품 리스트 패턴 (이미지+텍스트 또는 상품명 링크)
             for m in re.finditer(
-                r'href="(/product/[^"]+/\d+/[^"]*)"[^>]*>(.*?)</a>',
+                r'href="(/product/[^"]*)"[^>]*>(.*?)</a>',
                 raw_text,
                 re.S,
             ):
                 href = m.group(1)
-                if href in seen:
+                if "display_group" not in href and "category" not in href and not re.search(r"/\d+/", href):
                     continue
-                seen.add(href)
+                # 중복 상품번호 제거
+                pid_m = re.search(r"/(\d+)/", href)
+                key = pid_m.group(1) if pid_m else href
+                if key in seen:
+                    continue
                 block = re.sub(r"<[^>]+>", " ", m.group(2))
                 block = re.sub(r"\s+", " ", block).strip()
-                if not block or len(block) < 3:
+                if not block or len(block) < 3 or "상품명" == block:
                     continue
+                seen.add(key)
                 price_m = re.search(r"([\d,]+)\s*원", block)
                 price = price_m.group(0) if price_m else "가격 본문 확인"
                 title = block.replace(price, "").strip()[:60] if price_m else block[:60]
                 items.append(
                     {
-                        "id": f"auto-mk-{abs(hash(href)) % 100000000}",
+                        "id": f"auto-mk-{key}",
                         "platform": "뭉클 리마켓",
                         "title": title,
                         "size": "본문 확인",

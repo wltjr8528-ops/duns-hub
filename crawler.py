@@ -72,7 +72,7 @@ def _make_headers(referer="https://www.daangn.com/"):
 
 
 def fetch_daangn(keyword="던스스웨덴", limit=4):
-    """당근마켓 모바일 웹 페이지에서 매물을 수집합니다."""
+    """당근마켓 모바일 웹 페이지에서 매물과 썸네일 이미지를 수집합니다."""
     query = urllib.parse.quote(keyword)
     url = f"https://www.daangn.com/kr/buy-sell/?search={query}"
     items = []
@@ -90,7 +90,10 @@ def fetch_daangn(keyword="던스스웨덴", limit=4):
                 if href in seen:
                     continue
                 seen.add(href)
-                block = re.sub(r"<[^>]+>", " ", m.group(2))
+                inner_html = m.group(2)
+                img_m = re.search(r'<img[^>]+src="([^"]+)"', inner_html, re.I)
+                image = img_m.group(1).strip() if img_m else ""
+                block = re.sub(r"<[^>]+>", " ", inner_html)
                 block = re.sub(r"\s+", " ", block).strip()
                 if not block or len(block) < 3:
                     continue
@@ -106,6 +109,7 @@ def fetch_daangn(keyword="던스스웨덴", limit=4):
                         "price": price,
                         "condition": "중고(자동수집)",
                         "uploadedAt": "최신",
+                        "image": image,
                         "url": f"https://www.daangn.com{href}",
                     }
                 )
@@ -117,7 +121,7 @@ def fetch_daangn(keyword="던스스웨덴", limit=4):
 
 
 def fetch_bunjang(keyword="던스스웨덴", limit=2):
-    """번개장터 공식 검색 API(JSON)에서 매물을 수집합니다."""
+    """번개장터 공식 검색 API(JSON)에서 매물과 썸네일 이미지를 수집합니다."""
     query = urllib.parse.quote(keyword)
     url = f"https://api.bunjang.co.kr/api/1/find_v2.json?q={query}&order=date&page=0&n={limit * 3}"
     items = []
@@ -130,6 +134,7 @@ def fetch_bunjang(keyword="던스스웨덴", limit=2):
                 pid = node.get("pid")
                 name = node.get("name")
                 price_raw = node.get("price")
+                image = str(node.get("product_image") or "").replace("{res}", "292")
                 if not pid or not name or str(pid) in seen:
                     continue
                 seen.add(str(pid))
@@ -146,6 +151,7 @@ def fetch_bunjang(keyword="던스스웨덴", limit=2):
                         "price": price,
                         "condition": "중고(자동수집)",
                         "uploadedAt": "최신",
+                        "image": image,
                         "url": f"https://m.bunjang.co.kr/products/{pid}",
                     }
                 )
@@ -157,7 +163,7 @@ def fetch_bunjang(keyword="던스스웨덴", limit=2):
 
 
 def fetch_joongna(keyword="던스스웨덴", limit=2):
-    """중고나라 웹 검색 페이지에서 매물을 수집합니다."""
+    """중고나라 웹 검색 페이지에서 매물과 썸네일 이미지를 수집합니다."""
     query = urllib.parse.quote(keyword)
     url = f"https://web.joongna.com/search/{query}"
     items = []
@@ -171,7 +177,10 @@ def fetch_joongna(keyword="던스스웨덴", limit=2):
                 if href in seen:
                     continue
                 seen.add(href)
-                block = re.sub(r"<[^>]+>", " ", m.group(2))
+                inner_html = m.group(2)
+                img_m = re.search(r'<img[^>]+src="([^"]+)"', inner_html, re.I)
+                image = img_m.group(1).strip() if img_m else ""
+                block = re.sub(r"<[^>]+>", " ", inner_html)
                 block = re.sub(r"\s+", " ", block).strip()
                 if not block or len(block) < 3:
                     continue
@@ -187,6 +196,7 @@ def fetch_joongna(keyword="던스스웨덴", limit=2):
                         "price": price,
                         "condition": "중고(자동수집)",
                         "uploadedAt": "최신",
+                        "image": image,
                         "url": f"https://web.joongna.com{href}",
                     }
                 )
@@ -198,7 +208,7 @@ def fetch_joongna(keyword="던스스웨덴", limit=2):
 
 
 def fetch_mnkl(limit=2):
-    """뭉클 리마켓 DUNS Sweden 카테고리에서 매물을 수집합니다."""
+    """뭉클 리마켓 DUNS Sweden 카테고리에서 매물과 썸네일 이미지를 수집합니다."""
     url = "https://mnkl.co.kr/category/duns-sweden/254/"
     items = []
     seen = set()
@@ -215,7 +225,14 @@ def fetch_mnkl(limit=2):
                 if href in seen:
                     continue
                 seen.add(href)
-                block = re.sub(r"<[^>]+>", " ", m.group(2))
+                inner_html = m.group(2)
+                img_m = re.search(r'<img[^>]+src="([^"]+)"', inner_html, re.I)
+                image = img_m.group(1).strip() if img_m else ""
+                if image.startswith("//"):
+                    image = "https:" + image
+                elif image.startswith("/"):
+                    image = "https://mnkl.co.kr" + image
+                block = re.sub(r"<[^>]+>", " ", inner_html)
                 block = re.sub(r"\s+", " ", block).strip()
                 if not block or len(block) < 2:
                     continue
@@ -231,6 +248,7 @@ def fetch_mnkl(limit=2):
                         "price": price,
                         "condition": "리마켓(자동수집)",
                         "uploadedAt": "최신",
+                        "image": image,
                         "url": f"https://mnkl.co.kr{href}",
                     }
                 )

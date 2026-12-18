@@ -1585,10 +1585,18 @@ self.addEventListener('fetch', (e) => {
         let deferredPrompt = null;
 
         function initPWA() {
+            // 기존 서비스 워커가 예전 화면과 resales.json을 계속 붙잡는 문제를 방지하기 위해 자동 해제 및 캐시 초기화
             if ('serviceWorker' in navigator) {
-                navigator.serviceWorker.register('./sw.js')
-                    .then((reg) => console.info('[DUNS HUB PWA] Service Worker 등록 완료:', reg.scope))
-                    .catch((err) => console.info('[DUNS HUB PWA] Service Worker 등록 생략:', err));
+                navigator.serviceWorker.getRegistrations()
+                    .then((regs) => {
+                        regs.forEach((reg) => reg.unregister());
+                    })
+                    .catch(() => {});
+            }
+            if ('caches' in window) {
+                caches.keys()
+                    .then((keys) => Promise.all(keys.map((k) => caches.delete(k))))
+                    .catch(() => {});
             }
 
             window.addEventListener('beforeinstallprompt', (e) => {

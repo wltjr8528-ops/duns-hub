@@ -203,6 +203,44 @@ def fetch_mnkl(limit=2):
     items = []
     seen = set()
     req = urllib.request.Request(url, headers=_make_headers("https://mnkl.co.kr/"))
+    try:
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            raw_text = resp.read().decode("utf-8", errors="ignore")
+            for m in re.finditer(
+                r'href="(/product/[^"]+/\d+/[^"]*)"[^>]*>(.*?)</a>',
+                raw_text,
+                re.S,
+            ):
+                href = m.group(1)
+                if href in seen:
+                    continue
+                seen.add(href)
+                block = re.sub(r"<[^>]+>", " ", m.group(2))
+                block = re.sub(r"\s+", " ", block).strip()
+                if not block or len(block) < 2:
+                    continue
+                price_m = re.search(r"([\d,]+)\s*원", block)
+                price = price_m.group(0) if price_m else "가격 본문 확인"
+                title = block.replace(price, "").strip()[:60] if price_m else block[:60]
+                items.append(
+                    {
+                        "id": f"auto-mk-{abs(hash(href)) % 100000000}",
+                        "platform": "뭉클 리마켓",
+                        "title": title,
+                        "size": "본문 확인",
+                        "price": price,
+                        "condition": "리마켓(자동수집)",
+                        "uploadedAt": "최신",
+                        "url": f"https://mnkl.co.kr{href}",
+                    }
+                )
+                if len(items) >= limit:
+                    break
+    except Exception as e:
+        print(f"[경고] 뭉클 리마켓 수집 실패: {e}")
+    return items
+
+
 def extract_notice_schedule(plain, now_dt):
     """공지·팝업·본문 텍스트에서 실제 오픈/재오픈 날짜와 문구를 추출합니다."""
     # 관심 키워드 주변 문장 추출

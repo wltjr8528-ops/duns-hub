@@ -566,12 +566,27 @@
                         해당 제품 보러가기 <i class="fa-solid fa-arrow-up-right-from-square text-[10px] ml-1"></i>
                     </a>
                     <button onclick="closeAdAndGoResale()" class="w-full py-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-charcoal text-xs font-bold transition-colors">
-                        닫고 원래 매물로 이동
+                        닫고 계속 보기
                     </button>
                 </div>
                 <p class="text-[10px] text-stone-400 text-center leading-relaxed">
                     이 포스팅은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.
                 </p>
+            </div>
+        </div>
+    </div>
+
+    <!-- 판매처 공지 팝업 이미지 모달 -->
+    <div id="noticePopupModal" class="hidden fixed inset-0 z-50 bg-charcoal/70 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl shadow-2xl w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden animate-modal">
+            <div class="px-5 py-3.5 bg-cream border-b border-stone-200 flex items-center justify-between">
+                <span id="noticePopupTitle" class="text-sm font-extrabold text-charcoal truncate">판매처 공지 팝업</span>
+                <button onclick="closeNoticePopupModal()" class="w-8 h-8 rounded-full hover:bg-stone-200 flex items-center justify-center text-stone-500">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <div class="p-4 overflow-y-auto flex items-center justify-center bg-stone-50">
+                <img id="noticePopupImg" src="" alt="판매처 공지 팝업 이미지" class="max-w-full max-h-[70vh] rounded-2xl object-contain shadow-xs">
             </div>
         </div>
     </div>
@@ -869,7 +884,7 @@ self.addEventListener('fetch', (e) => {
             clickCountKey: 'duns_resale_click_count'
         };
         let pendingResaleUrl = null;
-
+        let pendingNoticePopup = null;
         // ==========================================
         // 2. 기본 데이터 (판매처 & 기본 중고 안내)
         // ==========================================
@@ -1175,12 +1190,12 @@ self.addEventListener('fetch', (e) => {
                                 <span>${item.date}</span>
                                 <span class="text-sage">${item.time}</span>
                             </div>
-                        </div>
-                        ${item.memo ? `<p class="text-xs text-charcoalLight bg-cream rounded-xl px-3 py-2">${item.memo}</p>` : ''}
-                    </div>
-                    <div class="flex items-center gap-2 pt-2 border-t border-stone-100">
-                        <a href="${normalizeUrl(item.url)}" onclick="return handleSiteLinkClick(event, '${item.url || ''}')" target="_blank" rel="noopener noreferrer" class="flex-1 py-2 rounded-xl bg-charcoal hover:bg-sage text-white text-xs font-bold text-center transition-colors">
-                            사이트 이동 <i class="fa-solid fa-arrow-up-right-from-square text-[10px] ml-1"></i>
+                        ${live && live.popupImage ? `
+                        <button onclick="handleNoticePopupClick('${store.name.replace(/'/g, "\\'")}', '${live.popupImage.replace(/'/g, "\\'")}')" class="w-full py-2 rounded-xl bg-mustardLight hover:bg-amber-200 text-amber-800 text-xs font-extrabold transition-colors flex items-center justify-center gap-1.5">
+                            <i class="fa-regular fa-image"></i> 공지 팝업 보기
+                        </button>` : ''}
+                        <a href="${normalizeUrl(store.url)}" onclick="return handleSiteLinkClick(event, '${store.url || ''}')" target="_blank" rel="noopener noreferrer" class="w-full py-2.5 rounded-xl bg-sageLight hover:bg-sage text-sage hover:text-white text-xs font-extrabold text-center transition-colors">
+                            판매처 방문하기 <i class="fa-solid fa-arrow-up-right-from-square text-[10px] ml-1"></i>
                         </a>
                         <button onclick="deleteSchedule('${item.id}')" class="w-9 h-9 rounded-xl bg-stone-100 hover:bg-coralLight text-stone-400 hover:text-coral flex items-center justify-center transition-colors" title="일정 삭제">
                             <i class="fa-regular fa-trash-can text-xs"></i>
@@ -1613,36 +1628,16 @@ self.addEventListener('fetch', (e) => {
             const tagsRaw = document.getElementById('storeTags').value;
             const newStore = {
                 id: 'st-' + Date.now(),
-                name: document.getElementById('storeName').value.trim(),
-                region: document.getElementById('storeRegion').value,
-                tags: tagsRaw ? tagsRaw.split(',').map(t => t.trim()).filter(Boolean) : ['신규판매처'],
-                desc: document.getElementById('storeDesc').value.trim(),
-                url: document.getElementById('storeUrl').value.trim()
-            };
-            stores.push(newStore);
-            saveData();
-            updateStats();
-            renderStores();
-            e.target.reset();
-            closeAddStoreModal();
-            showToast('새 판매처가 추가되었습니다!');
-        }
-
-        function normalizeUrl(rawUrl) {
-            if (!rawUrl || !rawUrl.trim() || rawUrl.trim() === '#') return '#';
-            const trimmed = rawUrl.trim();
-            if (/^https?:\/\//i.test(trimmed)) return trimmed;
-            return 'https://' + trimmed;
-        }
-
-        function handleSiteLinkClick(e, rawUrl) {
-            const normalized = normalizeUrl(rawUrl);
-            if (normalized === '#') {
-                e.preventDefault();
-                showToast('등록된 사이트 링크가 없습니다.');
-                return false;
+        function shouldShowAdPopup() {
+            let count = 0;
+            try {
+                count = parseInt(localStorage.getItem(AD_CONFIG.clickCountKey) || '0', 10);
+                if (isNaN(count)) count = 0;
+                localStorage.setItem(AD_CONFIG.clickCountKey, String(count + 1));
+            } catch (err) {
+                count = 0;
             }
-            return true;
+            return (count === 0) ? true : (Math.random() < AD_CONFIG.probability);
         }
 
         function handleResaleLinkClick(e, rawUrl) {
@@ -1652,26 +1647,46 @@ self.addEventListener('fetch', (e) => {
                 showToast('등록된 매물 링크가 없습니다.');
                 return false;
             }
-            let count = 0;
-            try {
-                count = parseInt(localStorage.getItem(AD_CONFIG.clickCountKey) || '0', 10);
-                if (isNaN(count)) count = 0;
-                localStorage.setItem(AD_CONFIG.clickCountKey, String(count + 1));
-            } catch (err) {
-                count = 0;
-            }
-            const shouldShowAd = (count === 0) ? true : (Math.random() < AD_CONFIG.probability);
-            if (shouldShowAd) {
+            if (shouldShowAdPopup()) {
                 e.preventDefault();
                 pendingResaleUrl = normalized;
+                pendingNoticePopup = null;
                 document.getElementById('adPopupModal').classList.remove('hidden');
                 return false;
             }
             return true;
         }
 
+        function handleNoticePopupClick(storeName, imgUrl) {
+            if (!imgUrl) return;
+            if (shouldShowAdPopup()) {
+                pendingResaleUrl = null;
+                pendingNoticePopup = { storeName, imgUrl };
+                document.getElementById('adPopupModal').classList.remove('hidden');
+            } else {
+                openNoticePopupModal(storeName, imgUrl);
+            }
+        }
+
+        function openNoticePopupModal(storeName, imgUrl) {
+            document.getElementById('noticePopupTitle').textContent = `${storeName} 공지 팝업`;
+            document.getElementById('noticePopupImg').src = imgUrl;
+            document.getElementById('noticePopupModal').classList.remove('hidden');
+        }
+
+        function closeNoticePopupModal() {
+            document.getElementById('noticePopupModal').classList.add('hidden');
+            document.getElementById('noticePopupImg').src = '';
+        }
+
         function closeAdAndGoResale() {
             document.getElementById('adPopupModal').classList.add('hidden');
+            if (pendingNoticePopup) {
+                const { storeName, imgUrl } = pendingNoticePopup;
+                pendingNoticePopup = null;
+                openNoticePopupModal(storeName, imgUrl);
+                return;
+            }
             if (pendingResaleUrl && pendingResaleUrl !== '#') {
                 const targetUrl = pendingResaleUrl;
                 pendingResaleUrl = null;

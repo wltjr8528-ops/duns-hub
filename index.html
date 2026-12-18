@@ -952,8 +952,8 @@ self.addEventListener('fetch', (e) => {
         <span id="toastMsg">저장되었습니다.</span>
     </div>
 
-    <!-- 중고 매물 네이티브 카드용 쿠팡 배너 원본 (초기 로드 시 정상 렌더링 후 슬롯으로 이동) -->
-    <div id="resaleNativeAdSource" class="hidden">
+    <!-- 중고 매물 네이티브 카드용 쿠팡 배너 원본 (hidden 대신 크기 유지 후 슬롯으로 이동) -->
+    <div id="resaleNativeAdSource" class="fixed -left-[9999px] top-0 w-[300px] h-[250px] overflow-hidden pointer-events-none" aria-hidden="true">
         <div id="resaleNativeAdBanner" class="w-[300px] h-[250px] flex items-center justify-center overflow-hidden rounded-2xl">
             <script src="https://ads-partners.coupang.com/g.js"></script>
             <script>
@@ -1581,6 +1581,13 @@ self.addEventListener('fetch', (e) => {
             const grid = document.getElementById('resaleGrid');
             if (!grid) return;
 
+            // innerHTML 재렌더링 전에 광고 배너 DOM이 삭제되지 않도록 원본 보관함으로 임시 대피
+            const existingBanner = document.getElementById('resaleNativeAdBanner');
+            const adSource = document.getElementById('resaleNativeAdSource');
+            if (existingBanner && adSource && existingBanner.parentElement !== adSource) {
+                adSource.appendChild(existingBanner);
+            }
+
             let filtered = resales.filter(item => {
                 const matchPlatform = currentResaleFilter === 'all' || item.platform === currentResaleFilter;
                 const matchSearch = !currentSearch ||
@@ -1661,9 +1668,8 @@ self.addEventListener('fetch', (e) => {
             grid.innerHTML = cardsHtml;
 
             const adSlot = document.getElementById('resaleNativeAdSlot');
-            const adBanner = document.getElementById('resaleNativeAdBanner');
-            if (adSlot && adBanner) {
-                adSlot.appendChild(adBanner);
+            if (adSlot && existingBanner) {
+                adSlot.appendChild(existingBanner);
             }
         }
 

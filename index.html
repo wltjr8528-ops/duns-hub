@@ -357,8 +357,8 @@
                     <button onclick="openAddResaleModal()" class="px-3.5 py-2 rounded-2xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shadow-sm transition-all flex items-center gap-1.5">
                         <i class="fa-solid fa-plus"></i> 중고 매물 등록
                     </button>
-                    <button onclick="syncExternalResales(true)" class="px-3.5 py-2 rounded-2xl bg-white hover:bg-stone-100 text-charcoal border border-stone-200 text-xs font-bold shadow-sm transition-all flex items-center gap-1.5" title="resales.json 자동 수집 데이터 불러오기">
-                        <i class="fa-solid fa-rotate text-sage"></i> 자동 새로고침
+                    <button id="syncResaleBtn" onclick="syncExternalResales(true)" class="px-3.5 py-2 rounded-2xl bg-white hover:bg-stone-100 text-charcoal border border-stone-200 text-xs font-bold shadow-sm transition-all flex items-center gap-1.5" title="resales.json 자동 수집 데이터 불러오기">
+                        <i id="syncResaleIcon" class="fa-solid fa-rotate text-sage"></i> <span>자동 새로고침</span>
                     </button>
                 </div>
             </div>
@@ -1434,12 +1434,14 @@ self.addEventListener('fetch', (e) => {
         // 외부 자동 수집 파일(resales.json) 연동
         async function syncExternalResales(showNotify = false) {
             const statusEl = document.getElementById('resaleSyncStatus');
+            const iconEl = document.getElementById('syncResaleIcon');
+            if (iconEl) iconEl.classList.add('fa-spin');
             if (showNotify) {
-                showToast('자동 수집 파일(resales.json)을 확인하는 중...');
+                showToast('resales.json 파일을 확인하는 중입니다...');
             }
             try {
-                const res = await fetch('./resales.json?t=' + Date.now());
-                if (!res.ok) throw new Error('resales.json 파일 없음');
+                const res = await fetch('./resales.json?t=' + Date.now(), { cache: 'no-store' });
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
                 const data = await res.json();
                 if (Array.isArray(data.items) && data.items.length > 0) {
                     const userItems = resales.filter(item => {
@@ -1462,9 +1464,13 @@ self.addEventListener('fetch', (e) => {
                 }
             } catch (err) {
                 if (statusEl) {
-                    statusEl.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-400"></span><span>로컬 기본 데이터 표시 중 (자동 수집 파일 <code class="px-1 py-0.5 rounded bg-cream text-charcoal">resales.json</code>이 같은 폴더에 있으면 자동 반영됩니다)</span>`;
+                    statusEl.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-400"></span><span>로컬 기본 데이터 표시 중 (불러오기 실패: ${err.message})</span>`;
                 }
-                if (showNotify) showToast('아직 resales.json 파일이 없습니다. crawler.py를 실행해 생성해 주세요.');
+                if (showNotify) showToast(`resales.json 불러오기 실패: ${err.message}`);
+            } finally {
+                if (iconEl) {
+                    setTimeout(() => iconEl.classList.remove('fa-spin'), 400);
+                }
             }
         }
 

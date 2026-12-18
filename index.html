@@ -321,6 +321,21 @@
             <div id="storeGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5"></div>
         </section>
 
+        <!-- 3-1. 쿠팡 파트너스 검색 위젯 섹션 (중고거래 & 리마켓 바로 위) -->
+        <section id="coupangSearchSection" class="pt-2">
+            <div class="bg-white rounded-3xl border border-stone-200/80 shadow-xs p-4 sm:p-5 space-y-2.5">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1 px-1">
+                    <span class="text-xs font-bold text-charcoal flex items-center gap-1.5">
+                        <i class="fa-solid fa-magnifying-glass text-sage"></i> 찾는 사이즈나 패턴이 없으신가요? 육아·세탁 필수템 검색
+                    </span>
+                    <span class="text-[10px] text-stone-400">쿠팡 파트너스 활동의 일환으로 수수료를 제공받습니다.</span>
+                </div>
+                <div class="w-full overflow-hidden rounded-2xl">
+                    <iframe src="https://coupa.ng/cr1fb6" width="100%" height="75" frameborder="0" scrolling="no" referrerpolicy="unsafe-url"></iframe>
+                </div>
+            </div>
+        </section>
+
         <!-- 3-2. 중고거래 & 리마켓 신규 업로드 피드 섹션 -->
         <section id="resaleSection" class="space-y-5 pt-2">
             <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
@@ -473,6 +488,24 @@
             </div>
         </section>
 
+        <!-- 5. 쿠팡 파트너스 다이나믹 배너 섹션 (반응형 중앙 정렬) -->
+        <section id="coupangBannerSection" class="pt-2">
+            <div class="bg-white rounded-3xl border border-stone-200/80 shadow-xs p-4 sm:p-6 flex flex-col items-center justify-center gap-3 overflow-hidden">
+                <div class="w-full flex items-center justify-between px-1">
+                    <span class="text-xs font-bold text-charcoalLight flex items-center gap-1.5">
+                        <i class="fa-solid fa-sparkles text-sage"></i> 맞춤 추천 아이템
+                    </span>
+                    <span class="text-[10px] text-stone-400">쿠팡 파트너스 활동의 일환으로 수수료를 제공받습니다.</span>
+                </div>
+                <div class="w-full flex justify-center overflow-x-auto no-scrollbar">
+                    <script src="https://ads-partners.coupang.com/g.js"></script>
+                    <script>
+                        new PartnersCoupang.G({"id":1063364,"trackingCode":"AF8089594","subId":null,"template":"carousel","width":"680","height":"140"});
+                    </script>
+                </div>
+            </div>
+        </section>
+
     </main>
 
     <!-- 푸터 -->
@@ -488,6 +521,16 @@
             <p class="text-[11px] text-stone-400">
                 본 대시보드에 추가한 일정, 메모, 즐겨찾기 정보는 사용자의 브라우저(로컬 스토리지)에만 안전하게 저장됩니다.
             </p>
+            <div class="pt-3 mt-3 border-t border-stone-200/70 space-y-1.5">
+                <p class="text-[11px] text-stone-400">
+                    이 사이트의 추천 상품 링크는 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.
+                </p>
+                <p class="text-xs text-charcoalLight font-medium">
+                    기획자 : <strong class="text-charcoal">채스타빠더</strong>
+                    <span class="mx-2 text-stone-300">|</span>
+                    메일주소 : <a href="mailto:wltjr8528@gmail.com" class="hover:text-sage underline underline-offset-2 transition-colors">wltjr8528@gmail.com</a>
+                </p>
+            </div>
         </div>
     </footer>
 
@@ -668,6 +711,39 @@
         </div>
     </div>
 
+    <!-- 모달 5: 광고/추천 팝업 (중고 매물 보러가기 클릭 시 2시간에 1회 노출) -->
+    <div id="adPopupModal" class="hidden fixed inset-0 z-50 bg-charcoal/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="relative bg-white rounded-3xl shadow-2xl w-full max-w-sm overflow-hidden animate-modal border border-stone-200">
+            <!-- 상단 안내 & X 버튼 (누르면 원래 매물로 이동) -->
+            <div class="flex items-center justify-between px-4 py-3 bg-cream border-b border-stone-200">
+                <span class="text-[11px] font-bold text-charcoalLight tracking-tight">잠깐, 오픈런 전 추천 아이템</span>
+                <button onclick="closeAdAndGoTarget()" class="w-8 h-8 rounded-full bg-white hover:bg-stone-200 border border-stone-200 flex items-center justify-center text-charcoal transition-colors" aria-label="닫고 원래 매물로 이동" title="닫고 이동하기">
+                    <i class="fa-solid fa-xmark text-sm"></i>
+                </button>
+            </div>
+            <!-- 광고 본문 (쿠팡 파트너스 300x250 배너) -->
+            <div class="p-5 text-center space-y-4">
+                <div class="flex justify-center overflow-hidden rounded-2xl border border-stone-100 bg-cream/50">
+                    <a href="https://link.coupang.com/a/jzZp4Zoeuy" target="_blank" rel="noopener noreferrer" referrerpolicy="unsafe-url" class="block">
+                        <img src="https://ads-partners.coupang.com/banners/1068843?trackingCode=AF8089594&subId=&traceId=V0-301-879dd1202e5c73b2-I1068843&w=300&h=250" alt="쿠팡 추천 상품" width="300" height="250" class="block max-w-full h-auto">
+                    </a>
+                </div>
+                <div class="space-y-2">
+                    <button onclick="goAdUrl()" class="w-full py-3 rounded-2xl bg-sage hover:bg-[#3d684a] text-white text-sm font-extrabold shadow-sm transition-colors flex items-center justify-center gap-1.5">
+                        <span id="adPopupBtnText">해당 제품 보러가기</span>
+                        <i class="fa-solid fa-arrow-up-right-from-square text-xs"></i>
+                    </button>
+                    <button onclick="closeAdAndGoTarget()" class="w-full py-2.5 rounded-2xl bg-stone-100 hover:bg-stone-200 text-charcoalLight text-xs font-bold transition-colors">
+                        닫고 원래 매물로 이동
+                    </button>
+                </div>
+                <p class="pt-2 border-t border-stone-100 text-[10px] text-stone-400 leading-relaxed">
+                    이 포스팅은 쿠팡 파트너스 활동의 일환으로,<br>이에 따른 일정액의 수수료를 제공받습니다.
+                </p>
+            </div>
+        </div>
+    </div>
+
     <!-- 토스트 메시지 -->
     <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-5 py-3 rounded-2xl bg-charcoal text-white text-xs sm:text-sm font-semibold shadow-xl flex items-center gap-2 opacity-0 pointer-events-none transition-all duration-300">
         <i class="fa-solid fa-circle-check text-sageLight"></i>
@@ -776,6 +852,19 @@ self.addEventListener('fetch', (e) => {
     </div>
 
     <script>
+        // ==========================================
+        // 0. 광고 팝업 설정 (중고 매물 클릭 시 2시간에 1회, 쿠팡 300x250 배너 노출)
+        // ==========================================
+        const AD_CONFIG = {
+            enabled: true, // false로 바꾸면 팝업 없이 바로 이동합니다.
+            cooldownMs: 2 * 60 * 60 * 1000, // 2시간(밀리초) 쿨타임
+            storageKey: 'duns_last_ad_popup_at',
+            bannerUrl: 'https://link.coupang.com/a/jzZp4Zoeuy'
+        };
+
+        let pendingTargetUrl = '';
+        let currentPromoUrl = AD_CONFIG.bannerUrl;
+
         // ==========================================
         // 1. 기본 데이터 (판매처 & 출시 일정) - 실제 접속 확인 완료
         // ==========================================
@@ -1389,7 +1478,7 @@ self.addEventListener('fetch', (e) => {
                         <div class="text-base font-extrabold text-coral pt-0.5">${item.price}</div>
                     </div>
                     <div class="flex items-center gap-2 pt-2 border-t border-stone-100">
-                        <a href="${normalizeUrl(item.url)}" onclick="return handleSiteLinkClick(event, '${item.url || ''}')" target="_blank" rel="noopener noreferrer" class="flex-1 py-2 rounded-xl bg-charcoal hover:bg-amber-600 text-white text-xs font-bold text-center transition-colors">
+                        <a href="${normalizeUrl(item.url)}" onclick="return handleResaleLinkClick(event, '${item.url || ''}')" target="_blank" rel="noopener noreferrer" class="flex-1 py-2 rounded-xl bg-charcoal hover:bg-amber-600 text-white text-xs font-bold text-center transition-colors">
                             매물 보러가기 <i class="fa-solid fa-arrow-up-right-from-square text-[10px] ml-1"></i>
                         </a>
                         <button onclick="deleteResale('${item.id}')" class="w-9 h-9 rounded-xl bg-stone-100 hover:bg-coralLight text-stone-400 hover:text-coral flex items-center justify-center transition-colors" title="매물 삭제">
@@ -1542,7 +1631,7 @@ self.addEventListener('fetch', (e) => {
         }
 
         // ==========================================
-        // 8. 아코디언 & 토스트
+        // 8. 아코디언 & 토스트 & 광고 팝업 제어
         // ==========================================
         function normalizeUrl(rawUrl) {
             if (!rawUrl || !rawUrl.trim() || rawUrl.trim() === '#') return '#';
@@ -1551,6 +1640,7 @@ self.addEventListener('fetch', (e) => {
             return 'https://' + trimmed;
         }
 
+        // 판매처/일정 링크: 오픈런 시 쾌적한 이동을 위해 팝업 없이 바로 이동
         function handleSiteLinkClick(e, rawUrl) {
             const normalized = normalizeUrl(rawUrl);
             if (normalized === '#') {
@@ -1559,6 +1649,47 @@ self.addEventListener('fetch', (e) => {
                 return false;
             }
             return true;
+        }
+
+        // 중고 매물 링크: 2시간 쿨타임 적용 + 쿠팡 300x250 배너 팝업 노출
+        function handleResaleLinkClick(e, rawUrl) {
+            const normalized = normalizeUrl(rawUrl);
+            if (normalized === '#') {
+                e.preventDefault();
+                showToast('등록된 매물 링크가 없습니다.');
+                return false;
+            }
+
+            if (AD_CONFIG.enabled) {
+                const now = Date.now();
+                const lastShown = Number(localStorage.getItem(AD_CONFIG.storageKey) || 0);
+                if (now - lastShown >= AD_CONFIG.cooldownMs) {
+                    e.preventDefault();
+                    pendingTargetUrl = normalized;
+                    localStorage.setItem(AD_CONFIG.storageKey, String(now));
+                    currentPromoUrl = AD_CONFIG.bannerUrl;
+                    document.getElementById('adPopupModal').classList.remove('hidden');
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        function closeAdAndGoTarget() {
+            document.getElementById('adPopupModal').classList.add('hidden');
+            if (pendingTargetUrl) {
+                const urlToOpen = pendingTargetUrl;
+                pendingTargetUrl = '';
+                window.open(urlToOpen, '_blank', 'noopener,noreferrer');
+            }
+        }
+
+        function goAdUrl() {
+            document.getElementById('adPopupModal').classList.add('hidden');
+            pendingTargetUrl = '';
+            if (currentPromoUrl) {
+                window.open(normalizeUrl(currentPromoUrl), '_blank', 'noopener,noreferrer');
+            }
         }
 
         function toggleAccordion(btn) {
@@ -1585,7 +1716,6 @@ self.addEventListener('fetch', (e) => {
         let deferredPrompt = null;
 
         function initPWA() {
-            // 기존 서비스 워커가 예전 화면과 resales.json을 계속 붙잡는 문제를 방지하기 위해 자동 해제 및 캐시 초기화
             if ('serviceWorker' in navigator) {
                 navigator.serviceWorker.getRegistrations()
                     .then((regs) => {

@@ -1594,12 +1594,15 @@ self.addEventListener('fetch', (e) => {
             window.addEventListener('beforeinstallprompt', (e) => {
                 e.preventDefault();
                 deferredPrompt = e;
-                document.getElementById('pwaInstallBanner').classList.remove('hidden');
-                document.getElementById('guideDirectInstallBtn').classList.remove('hidden');
+                const installBanner = document.getElementById('pwaInstallBanner');
+                const guideBtn = document.getElementById('guideDirectInstallBtn');
+                if (installBanner) installBanner.classList.remove('hidden');
+                if (guideBtn) guideBtn.classList.remove('hidden');
             });
 
             const updateOnlineStatus = () => {
                 const banner = document.getElementById('offlineBanner');
+                if (!banner) return;
                 if (navigator.onLine) {
                     banner.classList.add('hidden');
                 } else {

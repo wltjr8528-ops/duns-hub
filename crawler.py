@@ -7,8 +7,8 @@ from datetime import datetime, timezone, timedelta
 KST = timezone(timedelta(hours=9))
 
 
-def fetch_bunjang(keyword="던스스웨덴", limit=12):
-    """당근마켓/번개장터 모바일 웹 페이지에서 매물을 수집합니다."""
+def fetch_daangn(keyword="던스스웨덴", limit=12):
+    """당근마켓 모바일 웹 페이지에서 매물을 수집합니다."""
     query = urllib.parse.quote(keyword)
     endpoints = [
         f"https://www.daangn.com/kr/buy-sell/?search={query}",
@@ -22,7 +22,7 @@ def fetch_bunjang(keyword="던스스웨덴", limit=12):
         ),
         "Accept": "text/html,application/xhtml+xml,application/json;q=0.9,*/*;q=0.8",
         "Accept-Language": "ko-KR,ko;q=0.9,en-US;q=0.8",
-        "Referer": "https://m.bunjang.co.kr/",
+        "Referer": "https://www.daangn.com/",
     }
 
     items = []
@@ -42,7 +42,6 @@ def fetch_bunjang(keyword="던스스웨덴", limit=12):
                 )
                 if match:
                     next_data = json.loads(match.group(1))
-                    # 페이지 JSON 전체에서 pid, name, price를 가진 상품 객체 탐색
                     stack = [next_data]
                     seen = set()
                     while stack and len(items) < limit:
@@ -76,10 +75,9 @@ def fetch_bunjang(keyword="던스스웨덴", limit=12):
                     if items:
                         return items, ""
 
-                # 2) __NEXT_DATA__가 없거나 구조가 다를 때 HTML에서 /products/{pid} 직접 추출
+                # 2) HTML에서 당근마켓 개별 매물 링크(/kr/buy-sell/...) 직접 추출
                 seen = set()
                 if "daangn.com" in url:
-                    # 당근마켓 JSON-LD 또는 일반 링크/스크립트 데이터 추출
                     for m in re.finditer(
                         r'href="(/kr/buy-sell/[^"]+-[0-9a-zA-Z]+/)"[^>]*>(.*?)</a>',
                         raw_text,
@@ -153,7 +151,7 @@ def main():
 
     # 붙여쓰기 → 띄어쓰기 → 영문 순서로 재시도
     for kw in ["던스스웨덴", "던스 스웨덴", "DUNS sweden"]:
-        found, err = fetch_bunjang(kw, limit=12)
+        found, err = fetch_daangn(kw, limit=12)
         if err:
             last_error = err
         if found:

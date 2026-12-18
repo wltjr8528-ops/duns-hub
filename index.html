@@ -1636,6 +1636,38 @@ self.addEventListener('fetch', (e) => {
             const tagsRaw = document.getElementById('storeTags').value;
             const newStore = {
                 id: 'st-' + Date.now(),
+                name: document.getElementById('storeName').value.trim(),
+                region: document.getElementById('storeRegion').value,
+                tags: tagsRaw ? tagsRaw.split(',').map(t => t.trim()).filter(Boolean) : ['신규판매처'],
+                desc: document.getElementById('storeDesc').value.trim(),
+                url: document.getElementById('storeUrl').value.trim()
+            };
+            stores.push(newStore);
+            saveData();
+            updateStats();
+            renderStores();
+            e.target.reset();
+            closeAddStoreModal();
+            showToast('새 판매처가 추가되었습니다!');
+        }
+
+        function normalizeUrl(rawUrl) {
+            if (!rawUrl || !rawUrl.trim() || rawUrl.trim() === '#') return '#';
+            const trimmed = rawUrl.trim();
+            if (/^https?:\/\//i.test(trimmed)) return trimmed;
+            return 'https://' + trimmed;
+        }
+
+        function handleSiteLinkClick(e, rawUrl) {
+            const normalized = normalizeUrl(rawUrl);
+            if (normalized === '#') {
+                e.preventDefault();
+                showToast('등록된 사이트 링크가 없습니다.');
+                return false;
+            }
+            return true;
+        }
+
         function shouldShowAdPopup() {
             let count = 0;
             try {

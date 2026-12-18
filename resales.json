@@ -1,5 +1,6 @@
 {
-  "updatedAt": "2026-12-18 14:00 KST",
+  "updatedAt": "2026-12-18 14:04 KST",
   "count": 0,
-  "items": []
+  "items": [],
+  "note": "수집 실패 사유: HTTP Error 403: Forbidden"
 }

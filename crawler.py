@@ -203,52 +203,45 @@ def fetch_mnkl(limit=2):
     items = []
     seen = set()
     req = urllib.request.Request(url, headers=_make_headers("https://mnkl.co.kr/"))
-    try:
-        with urllib.request.urlopen(req, timeout=15) as resp:
-            raw_text = resp.read().decode("utf-8", errors="ignore")
-            # 카페24 기본 상품 리스트 패턴 (이미지+텍스트 또는 상품명 링크)
-            for m in re.finditer(
-                r'href="(/product/[^"]*)"[^>]*>(.*?)</a>',
-                raw_text,
-                re.S,
-            ):
-                href = m.group(1)
-                if "display_group" not in href and "category" not in href and not re.search(r"/\d+/", href):
-                    continue
-                # 중복 상품번호 제거
-                pid_m = re.search(r"/(\d+)/", href)
-                key = pid_m.group(1) if pid_m else href
-                if key in seen:
-                    continue
-                block = re.sub(r"<[^>]+>", " ", m.group(2))
-                block = re.sub(r"\s+", " ", block).strip()
-                if not block or len(block) < 3 or "상품명" == block:
-                    continue
-                seen.add(key)
-                price_m = re.search(r"([\d,]+)\s*원", block)
-                price = price_m.group(0) if price_m else "가격 본문 확인"
-                title = block.replace(price, "").strip()[:60] if price_m else block[:60]
-                items.append(
-                    {
-                        "id": f"auto-mk-{key}",
-                        "platform": "뭉클 리마켓",
-                        "title": title,
-                        "size": "본문 확인",
-                        "price": price,
-                        "condition": "리마켓(자동수집)",
-                        "uploadedAt": "최신",
-                        "url": f"https://mnkl.co.kr{href}",
-                    }
-                )
-                if len(items) >= limit:
-                    break
-    except Exception as e:
-        print(f"[경고] 뭉클 리마켓 수집 실패: {e}")
-    return items
+def extract_notice_schedule(plain, now_dt):
+    """공지·팝업·본문 텍스트에서 실제 오픈/재오픈 날짜와 문구를 추출합니다."""
+    # 관심 키워드 주변 문장 추출
+    keywords = r"(오픈|재오픈|재입고|리오더|프리오더|취소분|반품분|open|restock|pre-?order|coming\s*soon|drop)"
+    date_pat = re.compile(
+        r"(?:(20\d{2})[.\-/년]\s*)?(\d{1,2})[.\-/월]\s*(\d{1,2})일?"
+        r"(?:\s*(\d{1,2})\s*[:시]\s*(\d{2})?)?"
+    )
+
+    for m in re.finditer(keywords, plain, re.I):
+        start = max(0, m.start() - 40)
+        end = min(len(plain), m.end() + 80)
+        snippet = re.sub(r"\s+", " ", plain[start:end]).strip()
+        dm = date_pat.search(snippet)
+        if not dm:
+            continue
+        year = int(dm.group(1)) if dm.group(1) else now_dt.year
+        month = int(dm.group(2))
+        day = int(dm.group(3))
+        if not (1 <= month <= 12 and 1 <= day <= 31):
+            continue
+        hour = int(dm.group(4)) if dm.group(4) else 10
+        minute = int(dm.group(5)) if dm.group(5) else 0
+        if not (0 <= hour <= 23 and 0 <= minute <= 59):
+            hour, minute = 10, 0
+        date_str = f"{year:04d}-{month:02d}-{day:02d}"
+        time_str = f"{hour:02d}:{minute:02d}"
+        return {
+            "date": date_str,
+            "time": time_str,
+            "snippet": snippet[:90],
+            "is_restock": bool(re.search(r"재입고|리오더|취소분|반품분|restock|재오픈", snippet, re.I)),
+        }
+    return None
 
 
 def detect_store_schedules(now_str):
-    """8개 판매처의 오픈/재입고/신상품 키워드를 자동 감지해 schedules.json용 데이터를 생성합니다."""
+    """8개 판매처의 오픈/재입고/신상품 키워드 및 공지 날짜를 자동 감지합니다."""
+    now_dt = datetime.now(KST)
     results = []
     date_part = now_str.split(" ")[0]
     time_part = now_str.split(" ")[1] if len(now_str.split(" ")) > 1 else "00:00"
@@ -258,17 +251,24 @@ def detect_store_schedules(now_str):
         status = "판매중"
         sched_type = "official"
         memo = "자동 스캔 완료 (상세 공지는 사이트 확인)"
+        detected_event = None
         try:
             req = urllib.request.Request(url, headers=_make_headers(url))
             with urllib.request.urlopen(req, timeout=15) as resp:
-                html = resp.read().decode("utf-8", errors="ignore").lower()
+                html = resp.read().decode("utf-8", errors="ignore")
                 plain = re.sub(r"<[^>]+>", " ", html)
+                plain_lower = plain.lower()
 
-                soldout_hits = len(re.findall(r"sold\s*out|품절", plain))
-                restock_hits = len(re.findall(r"restock|재입고|리오더|취소분|반품분", plain))
-                open_hits = len(re.findall(r"오픈예정|coming\s*soon|pre-?order|프리오더|new\s*arrival", plain))
+                detected_event = extract_notice_schedule(plain, now_dt)
+                soldout_hits = len(re.findall(r"sold\s*out|품절", plain_lower))
+                restock_hits = len(re.findall(r"restock|재입고|리오더|취소분|반품분", plain_lower))
+                open_hits = len(re.findall(r"오픈예정|coming\s*soon|pre-?order|프리오더|new\s*arrival", plain_lower))
 
-                if open_hits >= 1:
+                if detected_event:
+                    status = "품절주의" if detected_event["is_restock"] else "오픈예정"
+                    sched_type = "restock" if detected_event["is_restock"] else "official"
+                    memo = f"공지 감지: {detected_event['snippet']} ({now_str})"
+                elif open_hits >= 1:
                     status = "오픈예정"
                     memo = f"오픈/프리오더 키워드 감지 ({now_str})"
                 elif restock_hits >= 1:
@@ -285,21 +285,21 @@ def detect_store_schedules(now_str):
             print(f"[경고] 판매처 감지 실패 ({store['storeName']}): {e}")
             memo = f"접속 지연으로 확인 필요 ({now_str})"
 
-        results.append(
-            {
-                "id": store["id"],
-                "storeName": store["storeName"],
-                "region": store["region"],
-                "status": status,
-                "season": f"[{status}] 자동 감지 상태",
-                "date": date_part,
-                "time": time_part,
-                "type": sched_type,
-                "originalOpenDate": "",
-                "url": url,
-                "memo": memo,
-            }
-        )
+        item = {
+            "id": store["id"],
+            "storeName": store["storeName"],
+            "region": store["region"],
+            "status": status,
+            "season": detected_event["snippet"] if detected_event else f"[{status}] 자동 감지 상태",
+            "date": detected_event["date"] if detected_event else date_part,
+            "time": detected_event["time"] if detected_event else time_part,
+            "type": sched_type,
+            "hasNoticeDate": bool(detected_event),
+            "originalOpenDate": "",
+            "url": url,
+            "memo": memo,
+        }
+        results.append(item)
     return results
 
 

@@ -495,6 +495,16 @@
                         </div>
                         <i class="fa-solid fa-chevron-down accordion-icon text-stone-400 transition-transform duration-200"></i>
                     </button>
+                    <div class="accordion-content">
+                        <div class="px-5 pb-5 pt-1 text-sm text-charcoalLight space-y-2 border-t border-stone-100">
+                            <p>• <strong class="text-charcoal">오픈 후 30분~2시간:</strong> 중복 결제나 단순 변심으로 인한 <strong class="text-sage">무통장 미입금/취소분</strong>이 가장 많이 풀리는 골든타임입니다.</p>
+                            <p>• <strong class="text-charcoal">배송 완료 후 1주일:</strong> 사이즈 교환 및 반품 수량이 재입고 공지와 함께 올라오는 경우가 많습니다. 인스타그램 알림을 켜 두세요.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
         <!-- 쿠팡 파트너스 하단 다이나믹 캐러셀 배너 (PC: 1000x200 / 모바일: 320x100) -->
         <section class="bg-white rounded-3xl border border-stone-200/80 shadow-xs p-4 sm:p-6 flex flex-col items-center gap-3">
             <div class="w-full flex items-center justify-between">
@@ -1190,12 +1200,12 @@ self.addEventListener('fetch', (e) => {
                                 <span>${item.date}</span>
                                 <span class="text-sage">${item.time}</span>
                             </div>
-                        ${live && live.popupImage ? `
-                        <button onclick="handleNoticePopupClick('${store.name.replace(/'/g, "\\'")}', '${live.popupImage.replace(/'/g, "\\'")}')" class="w-full py-2 rounded-xl bg-mustardLight hover:bg-amber-200 text-amber-800 text-xs font-extrabold transition-colors flex items-center justify-center gap-1.5">
-                            <i class="fa-regular fa-image"></i> 공지 팝업 보기
-                        </button>` : ''}
-                        <a href="${normalizeUrl(store.url)}" onclick="return handleSiteLinkClick(event, '${store.url || ''}')" target="_blank" rel="noopener noreferrer" class="w-full py-2.5 rounded-xl bg-sageLight hover:bg-sage text-sage hover:text-white text-xs font-extrabold text-center transition-colors">
-                            판매처 방문하기 <i class="fa-solid fa-arrow-up-right-from-square text-[10px] ml-1"></i>
+                        </div>
+                        ${item.memo ? `<p class="text-xs text-charcoalLight bg-cream rounded-xl px-3 py-2">${item.memo}</p>` : ''}
+                    </div>
+                    <div class="flex items-center gap-2 pt-2 border-t border-stone-100">
+                        <a href="${normalizeUrl(item.url)}" onclick="return handleSiteLinkClick(event, '${item.url || ''}')" target="_blank" rel="noopener noreferrer" class="flex-1 py-2 rounded-xl bg-charcoal hover:bg-sage text-white text-xs font-bold text-center transition-colors">
+                            사이트 이동 <i class="fa-solid fa-arrow-up-right-from-square text-[10px] ml-1"></i>
                         </a>
                         <button onclick="deleteSchedule('${item.id}')" class="w-9 h-9 rounded-xl bg-stone-100 hover:bg-coralLight text-stone-400 hover:text-coral flex items-center justify-center transition-colors" title="일정 삭제">
                             <i class="fa-regular fa-trash-can text-xs"></i>
@@ -1321,11 +1331,21 @@ self.addEventListener('fetch', (e) => {
         }
 
         // ==========================================
-        // 7. 판매처 디렉토리 렌더링 (실시간 상태 배지 통합)
+        // 7. 판매처 디렉토리 렌더링 (실시간 상태 배지 & 시인성 강조 통합)
         // ==========================================
         function renderStores() {
             const grid = document.getElementById('storeGrid');
             if (!grid) return;
+
+            // HTML 속성 및 인라인 인자 이스케이프 헬퍼
+            const escapeAttr = (str) => String(str || '')
+                .replace(/&/g, '&amp;')
+                .replace(/"/g, '&quot;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;');
+            const escapeJsArg = (str) => String(str || '')
+                .replace(/\\/g, '\\\\')
+                .replace(/'/g, "\\'");
 
             const filtered = stores.filter(store => {
                 const live = storeStatuses[store.url];
@@ -1349,21 +1369,71 @@ self.addEventListener('fetch', (e) => {
             grid.innerHTML = filtered.map(store => {
                 const isFav = favStores.includes(store.id);
                 const live = storeStatuses[store.url];
+                const memoText = live && live.memo ? String(live.memo) : '';
+                const safeMemo = escapeAttr(memoText);
+
+                // 상태별 시인성 강조 구분 (오픈예정·공지감지 > 품절주의·재입고 > 일반 판매중)
+                const isOpenAlert = Boolean(
+                    live && (live.status === '오픈예정' || live.hasNoticeDate || /오픈|프리오더|공지\s*감지/.test(memoText))
+                );
+                const isRestockAlert = Boolean(
+                    live && !isOpenAlert && (live.status === '품절주의' || /재입고|리오더|품절/.test(memoText))
+                );
+
+                const cardBorderClass = isOpenAlert
+                    ? 'border-coral/40 ring-1 ring-coral/15 shadow-sm'
+                    : isRestockAlert
+                        ? 'border-mustard/50 ring-1 ring-mustard/20 shadow-sm'
+                        : 'border-stone-200/80 shadow-xs';
+
                 const regionBadge = store.region === 'global'
                     ? '<span class="px-2.5 py-0.5 rounded-full bg-coralLight text-coral text-[11px] font-bold">🌍 해외 직구</span>'
                     : '<span class="px-2.5 py-0.5 rounded-full bg-sageLight text-sage text-[11px] font-bold">🇰🇷 국내 판매처</span>';
+
                 const liveBadge = live
-                    ? `<span title="${live.memo || ''}" class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${
-                        live.status === '판매중'
-                            ? 'bg-emerald-50 text-emerald-700'
-                            : live.status === '품절주의'
-                                ? 'bg-mustardLight text-amber-700'
-                                : 'bg-coralLight text-coral'
-                    }">● ${live.status}</span>`
+                    ? `<span title="${safeMemo}" class="px-2 py-0.5 rounded-full text-[10px] font-extrabold inline-flex items-center gap-1 ${
+                        isOpenAlert
+                            ? 'bg-coralLight text-coral border border-coral/25'
+                            : isRestockAlert
+                                ? 'bg-mustardLight text-amber-700 border border-mustard/40'
+                                : 'bg-emerald-50 text-emerald-700'
+                    }"><span class="w-1.5 h-1.5 rounded-full ${
+                        isOpenAlert ? 'bg-coral animate-pulse' : isRestockAlert ? 'bg-amber-500' : 'bg-emerald-500'
+                    }"></span>${escapeAttr(live.status)}</span>`
+                    : '';
+
+                // 실시간 감지 문구(live.memo) 박스 스타일링
+                let liveMemoHtml = '';
+                if (memoText) {
+                    if (isOpenAlert) {
+                        liveMemoHtml = `
+                        <div class="px-3 py-2 rounded-xl bg-coralLight text-coral border border-coral/30 text-[11px] font-bold flex items-start gap-2 leading-snug break-words" title="${safeMemo}">
+                            <span class="relative flex h-2 w-2 mt-1 shrink-0">
+                                <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-coral opacity-75"></span>
+                                <span class="relative inline-flex rounded-full h-2 w-2 bg-coral"></span>
+                            </span>
+                            <span class="flex-1 min-w-0"><i class="fa-solid fa-bullhorn mr-1"></i>${safeMemo}</span>
+                        </div>`;
+                    } else if (isRestockAlert) {
+                        liveMemoHtml = `
+                        <div class="px-3 py-2 rounded-xl bg-mustardLight text-amber-800 border border-mustard/40 text-[11px] font-bold flex items-start gap-2 leading-snug break-words" title="${safeMemo}">
+                            <i class="fa-solid fa-bell mt-0.5 shrink-0 text-amber-600"></i>
+                            <span class="flex-1 min-w-0">${safeMemo}</span>
+                        </div>`;
+                    } else {
+                        liveMemoHtml = `<p class="text-[11px] text-stone-400 truncate" title="${safeMemo}"><i class="fa-regular fa-clock mr-1"></i>${safeMemo}</p>`;
+                    }
+                }
+
+                // 공지 팝업 이미지가 감지된 판매처에만 버튼 표시
+                const popupBtnHtml = (live && live.popupImage)
+                    ? `<button onclick="handleNoticePopupClick('${escapeJsArg(store.name)}', '${escapeJsArg(live.popupImage)}')" class="w-full py-2 rounded-xl bg-mustardLight hover:bg-amber-200 text-amber-800 text-xs font-extrabold transition-colors flex items-center justify-center gap-1.5">
+                        <i class="fa-regular fa-image"></i> 공지 팝업 보기
+                       </button>`
                     : '';
 
                 return `
-                <article class="bg-white rounded-3xl border border-stone-200/80 shadow-xs hover:shadow-md transition-all p-5 flex flex-col justify-between gap-4">
+                <article class="bg-white rounded-3xl border ${cardBorderClass} hover:shadow-md transition-all p-5 flex flex-col justify-between gap-4">
                     <div class="space-y-3">
                         <div class="flex items-center justify-between gap-2">
                             <div class="flex flex-wrap items-center gap-1.5">
@@ -1375,17 +1445,20 @@ self.addEventListener('fetch', (e) => {
                             </button>
                         </div>
                         <div>
-                            <h4 class="text-base font-extrabold text-charcoal">${store.name}</h4>
-                            <p class="text-xs text-charcoalLight mt-1 leading-relaxed">${store.desc}</p>
+                            <h4 class="text-base font-extrabold text-charcoal">${escapeAttr(store.name)}</h4>
+                            <p class="text-xs text-charcoalLight mt-1 leading-relaxed">${escapeAttr(store.desc)}</p>
                         </div>
                         <div class="flex flex-wrap gap-1.5">
-                            ${store.tags.map(tag => `<span class="px-2 py-0.5 rounded-lg bg-cream text-charcoalLight text-[11px] font-semibold">#${tag}</span>`).join('')}
+                            ${store.tags.map(tag => `<span class="px-2 py-0.5 rounded-lg bg-cream text-charcoalLight text-[11px] font-semibold">#${escapeAttr(tag)}</span>`).join('')}
                         </div>
-                        ${live && live.memo ? `<p class="text-[11px] text-stone-400 truncate" title="${live.memo}"><i class="fa-regular fa-clock mr-1"></i>${live.memo}</p>` : ''}
+                        ${liveMemoHtml}
                     </div>
-                    <a href="${normalizeUrl(store.url)}" onclick="return handleSiteLinkClick(event, '${store.url || ''}')" target="_blank" rel="noopener noreferrer" class="w-full py-2.5 rounded-xl bg-sageLight hover:bg-sage text-sage hover:text-white text-xs font-extrabold text-center transition-colors">
-                        판매처 방문하기 <i class="fa-solid fa-arrow-up-right-from-square text-[10px] ml-1"></i>
-                    </a>
+                    <div class="space-y-2">
+                        ${popupBtnHtml}
+                        <a href="${normalizeUrl(store.url)}" onclick="return handleSiteLinkClick(event, '${escapeJsArg(store.url || '')}')" target="_blank" rel="noopener noreferrer" class="w-full py-2.5 rounded-xl bg-sageLight hover:bg-sage text-sage hover:text-white text-xs font-extrabold text-center block transition-colors">
+                            판매처 방문하기 <i class="fa-solid fa-arrow-up-right-from-square text-[10px] ml-1"></i>
+                        </a>
+                    </div>
                 </article>`;
             }).join('');
         }

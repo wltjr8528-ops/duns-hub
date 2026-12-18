@@ -1435,6 +1435,9 @@ self.addEventListener('fetch', (e) => {
         // 외부 자동 수집 파일(resales.json) 연동
         async function syncExternalResales(showNotify = false) {
             const statusEl = document.getElementById('resaleSyncStatus');
+            if (showNotify) {
+                showToast('자동 수집 파일(resales.json)을 확인하는 중...');
+            }
             try {
                 const res = await fetch('./resales.json?t=' + Date.now());
                 if (!res.ok) throw new Error('resales.json 파일 없음');
@@ -1451,12 +1454,34 @@ self.addEventListener('fetch', (e) => {
                         statusEl.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500"></span><span>최신 자동 수집 완료 (${data.updatedAt || '방금 전'} · ${data.items.length}건)</span>`;
                     }
                     if (showNotify) showToast(`중고 매물 ${data.items.length}건을 자동으로 불러왔습니다!`);
+                } else {
+                    const reason = data.note ? ` (${data.note})` : '';
+                    if (statusEl) {
+                        statusEl.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-400"></span><span>resales.json 연동됨 · 수집된 매물 0건${reason}</span>`;
+                    }
+                    if (showNotify) showToast(`resales.json은 있지만 매물이 0건입니다.${reason}`);
                 }
             } catch (err) {
                 if (statusEl) {
                     statusEl.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-400"></span><span>로컬 기본 데이터 표시 중 (자동 수집 파일 <code class="px-1 py-0.5 rounded bg-cream text-charcoal">resales.json</code>이 같은 폴더에 있으면 자동 반영됩니다)</span>`;
                 }
                 if (showNotify) showToast('아직 resales.json 파일이 없습니다. crawler.py를 실행해 생성해 주세요.');
+            }
+        }
+
+        function openAddScheduleModal() {
+            document.getElementById('addScheduleModal').classList.remove('hidden');
+        }
+        function closeAddScheduleModal() {
+            document.getElementById('addScheduleModal').classList.add('hidden');
+        }
+        function toggleOriginalOpenDateField() {
+            const type = document.getElementById('schType').value;
+            const wrapper = document.getElementById('originalOpenDateWrapper');
+            if (type === 'restock') {
+                wrapper.classList.remove('hidden');
+            } else {
+                wrapper.classList.add('hidden');
             }
         }
         function submitNewSchedule(e) {

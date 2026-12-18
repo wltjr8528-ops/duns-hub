@@ -28,6 +28,6 @@ jobs:
         run: |
           git config user.name "DUNS Hub Bot"
           git config user.email "bot@users.noreply.github.com"
-          git add resales.json
+          git add resales.json schedules.json
           git diff --staged --quiet || git commit -m "chore: update resales.json"
           git push

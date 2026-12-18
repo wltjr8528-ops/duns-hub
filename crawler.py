@@ -254,31 +254,29 @@ def extract_notice_schedule(plain, now_dt):
         start = max(0, m.start() - 40)
         end = min(len(plain), m.end() + 80)
         snippet = re.sub(r"\s+", " ", plain[start:end]).strip()
-        dm = date_pat.search(snippet)
-        if not dm:
-            continue
-        year = int(dm.group(1)) if dm.group(1) else now_dt.year
-        month = int(dm.group(2))
-        day = int(dm.group(3))
-        if not (1 <= month <= 12 and 1 <= day <= 31):
-            continue
-        hour = int(dm.group(4)) if dm.group(4) else 10
-        minute = int(dm.group(5)) if dm.group(5) else 0
-        if not (0 <= hour <= 23 and 0 <= minute <= 59):
-            hour, minute = 10, 0
-        date_str = f"{year:04d}-{month:02d}-{day:02d}"
-        time_str = f"{hour:02d}:{minute:02d}"
-        return {
-            "date": date_str,
-            "time": time_str,
-            "snippet": snippet[:90],
-            "is_restock": bool(re.search(r"재입고|리오더|취소분|반품분|restock|재오픈", snippet, re.I)),
-        }
-    return None
+def extract_popup_image(html, base_url):
+    """HTML에서 팝업/공지/배너 이미지 URL을 추출합니다."""
+    # popup, pop, layer, notice, modal, banner 관련 img 태그 우선 탐색
+    patterns = [
+        r'<img[^>]+(?:class|id|alt|src)=["\'][^"\']*(?:popup|pop|layer|notice|modal|event_pop)[^"\']*["\'][^>]*src=["\']([^"\']+)["\']',
+        r'<img[^>]+src=["\']([^"\']*(?:popup|pop|notice|banner|modal)[^"\']*\.(?:png|jpe?g|webp|gif)(?:\?[^"\']*)?)["\']',
+    ]
+    for pat in patterns:
+        m = re.search(pat, html, re.I)
+        if m:
+            img_url = m.group(1).strip()
+            if img_url.startswith("//"):
+                return "https:" + img_url
+            if img_url.startswith("/"):
+                parsed = urllib.parse.urlparse(base_url)
+                return f"{parsed.scheme}://{parsed.netloc}{img_url}"
+            if re.match(r"^https?://", img_url, re.I):
+                return img_url
+    return ""
 
 
 def detect_store_schedules(now_str):
-    """8개 판매처의 오픈/재입고/신상품 키워드 및 공지 날짜를 자동 감지합니다."""
+    """8개 판매처의 오픈/재입고/신상품 키워드, 공지 날짜, 팝업 이미지를 자동 감지합니다."""
     now_dt = datetime.now(KST)
     results = []
     date_part = now_str.split(" ")[0]
@@ -290,6 +288,7 @@ def detect_store_schedules(now_str):
         sched_type = "official"
         memo = "자동 스캔 완료 (상세 공지는 사이트 확인)"
         detected_event = None
+        popup_image = ""
         try:
             req = urllib.request.Request(url, headers=_make_headers(url))
             with urllib.request.urlopen(req, timeout=15) as resp:
@@ -298,6 +297,7 @@ def detect_store_schedules(now_str):
                 plain_lower = plain.lower()
 
                 detected_event = extract_notice_schedule(plain, now_dt)
+                popup_image = extract_popup_image(html, url)
                 soldout_hits = len(re.findall(r"sold\s*out|품절", plain_lower))
                 restock_hits = len(re.findall(r"restock|재입고|리오더|취소분|반품분", plain_lower))
                 open_hits = len(re.findall(r"오픈예정|coming\s*soon|pre-?order|프리오더|new\s*arrival", plain_lower))
@@ -333,6 +333,7 @@ def detect_store_schedules(now_str):
             "time": detected_event["time"] if detected_event else time_part,
             "type": sched_type,
             "hasNoticeDate": bool(detected_event),
+            "popupImage": popup_image,
             "originalOpenDate": "",
             "url": url,
             "memo": memo,

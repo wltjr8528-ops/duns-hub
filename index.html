@@ -538,7 +538,7 @@
 
     </main>
 
-    <!-- 푸터 -->
+    <!-- 푸터 (기획자 · 문의 이메일 · 쿠팡 파트너스 안내 문구) -->
     <footer class="mt-12 bg-creamDark border-t border-stone-200/80 py-8">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center space-y-3">
             <div class="inline-flex items-center gap-2 text-sm font-bold text-charcoal">
@@ -548,20 +548,30 @@
             <p class="text-xs sm:text-sm text-charcoalLight max-w-2xl mx-auto leading-relaxed">
                 ※ 실제 오픈 일정과 재고 현황은 각 판매처 사정에 따라 변동될 수 있으므로, 구매 전 해당 사이트 공지를 꼭 확인하세요.
             </p>
+            <div class="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-xs font-semibold text-charcoalLight pt-1">
+                <span>기획 · 운영: <strong class="text-charcoal">TwoStarHouse</strong></span>
+                <span class="text-stone-300">|</span>
+                <a href="mailto:wltjr8528@gmail.com" class="hover:text-sage transition-colors flex items-center gap-1">
+                    <i class="fa-regular fa-envelope"></i> wltjr8528@gmail.com
+                </a>
+            </div>
+            <p class="text-[11px] text-stone-500 font-medium max-w-2xl mx-auto leading-relaxed">
+                이 사이트의 일부 링크 및 배너는 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.
+            </p>
             <p class="text-[11px] text-stone-400">
                 본 대시보드에 추가한 일정, 메모, 즐겨찾기 정보는 사용자의 브라우저(로컬 스토리지)에만 안전하게 저장됩니다.
             </p>
         </div>
     </footer>
 
-    <!-- 광고 팝업 모달 (중고 매물 클릭 시: 첫 클릭 100%, 이후 70% 확률) -->
+    <!-- 광고 팝업 모달 (중고 매물 / 공지 팝업 클릭 시: 첫 클릭 100%, 이후 70% 확률) -->
     <div id="adPopupModal" class="hidden fixed inset-0 z-50 bg-charcoal/60 backdrop-blur-sm flex items-center justify-center p-4">
         <div class="bg-white rounded-3xl shadow-2xl w-full max-w-sm overflow-hidden animate-modal">
             <div class="px-5 py-3.5 bg-cream border-b border-stone-200 flex items-center justify-between">
                 <span class="text-xs font-extrabold text-charcoal flex items-center gap-1.5">
                     <span class="px-1.5 py-0.5 rounded bg-coralLight text-coral text-[10px]">AD</span> 추천 육아·생활템
                 </span>
-                <button onclick="closeAdAndGoResale()" class="w-7 h-7 rounded-full hover:bg-stone-200 flex items-center justify-center text-stone-500" aria-label="닫고 매물로 이동">
+                <button onclick="closeAdAndGoResale()" class="w-7 h-7 rounded-full hover:bg-stone-200 flex items-center justify-center text-stone-500" aria-label="닫고 계속 보기">
                     <i class="fa-solid fa-xmark text-sm"></i>
                 </button>
             </div>
@@ -613,6 +623,290 @@
         </div>
     </div>
 
+    <!-- 모달 1: + 일정 추가 -->
+    <div id="addScheduleModal" class="hidden fixed inset-0 z-50 bg-charcoal/50 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl shadow-2xl w-full max-w-md overflow-hidden animate-modal">
+            <div class="px-6 py-4 bg-cream border-b border-stone-200 flex items-center justify-between">
+                <h4 class="text-base font-extrabold text-charcoal flex items-center gap-2">
+                    <i class="fa-solid fa-calendar-plus text-coral"></i> 새 출시 일정 추가
+                </h4>
+                <button onclick="closeAddScheduleModal()" class="w-8 h-8 rounded-full hover:bg-stone-200 flex items-center justify-center text-stone-500">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <form id="addScheduleForm" onsubmit="submitNewSchedule(event)" class="p-6 space-y-4">
+                <div>
+                    <label class="block text-xs font-bold text-charcoal mb-1.5">판매처 / 사이트명 *</label>
+                    <input type="text" id="schStoreName" required placeholder="예: 포레포레, 해피리틀애틱" class="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 text-sm focus:outline-none focus:ring-2 focus:ring-sage/40">
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-charcoal mb-1.5">국내 / 해외 구분 *</label>
+                        <select id="schRegion" class="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-sage/40">
+                            <option value="domestic">🇰🇷 국내</option>
+                            <option value="global">🌍 해외 직구</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-charcoal mb-1.5">상태 *</label>
+                        <select id="schStatus" class="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-sage/40">
+                            <option value="오픈예정">오픈 예정</option>
+                            <option value="판매중">판매중</option>
+                            <option value="품절주의">마감/품절주의</option>
+                        </select>
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-charcoal mb-1.5">시즌명 / 드롭 제목 *</label>
+                    <input type="text" id="schSeason" required placeholder="예: 2026 Winter Collection 1차 오픈" class="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 text-sm focus:outline-none focus:ring-2 focus:ring-sage/40">
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-charcoal mb-1.5">오픈 날짜 *</label>
+                        <input type="date" id="schDate" required class="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 text-sm focus:outline-none focus:ring-2 focus:ring-sage/40">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-charcoal mb-1.5">오픈 시간 *</label>
+                        <input type="time" id="schTime" required value="10:00" class="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 text-sm focus:outline-none focus:ring-2 focus:ring-sage/40">
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-charcoal mb-1.5">일정 유형 *</label>
+                        <select id="schType" onchange="toggleOriginalOpenDateField()" class="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-sage/40">
+                            <option value="official">정식 오픈</option>
+                            <option value="restock">취소분/반품분 재입고</option>
+                        </select>
+                    </div>
+                    <div id="originalOpenDateWrapper" class="hidden">
+                        <label class="block text-xs font-bold text-charcoal mb-1.5">정식 오픈일 <span class="font-normal text-stone-400">(선택)</span></label>
+                        <input type="date" id="schOriginalOpenDate" class="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 text-sm focus:outline-none focus:ring-2 focus:ring-sage/40">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-charcoal mb-1.5">판매처 링크 (URL)</label>
+                    <input type="url" id="schUrl" placeholder="https://..." class="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 text-sm focus:outline-none focus:ring-2 focus:ring-sage/40">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-charcoal mb-1.5">메모 (선택)</label>
+                    <input type="text" id="schMemo" placeholder="예: 레디시 패턴 우선 공략!" class="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 text-sm focus:outline-none focus:ring-2 focus:ring-sage/40">
+                </div>
+                <div class="pt-2 flex gap-2">
+                    <button type="button" onclick="closeAddScheduleModal()" class="flex-1 py-2.5 rounded-xl bg-stone-100 hover:bg-stone-200 text-charcoal text-sm font-bold transition-colors">취소</button>
+                    <button type="submit" class="flex-1 py-2.5 rounded-xl bg-sage hover:bg-[#3d684a] text-white text-sm font-bold shadow-sm transition-colors">저장하기</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 모달 2: + 판매처 추가 -->
+    <div id="addStoreModal" class="hidden fixed inset-0 z-50 bg-charcoal/50 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl shadow-2xl w-full max-w-md overflow-hidden animate-modal">
+            <div class="px-6 py-4 bg-cream border-b border-stone-200 flex items-center justify-between">
+                <h4 class="text-base font-extrabold text-charcoal flex items-center gap-2">
+                    <i class="fa-solid fa-store text-sage"></i> 새 판매처 추가
+                </h4>
+                <button onclick="closeAddStoreModal()" class="w-8 h-8 rounded-full hover:bg-stone-200 flex items-center justify-center text-stone-500">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <form id="addStoreForm" onsubmit="submitNewStore(event)" class="p-6 space-y-4">
+                <div>
+                    <label class="block text-xs font-bold text-charcoal mb-1.5">판매처명 *</label>
+                    <input type="text" id="storeName" required placeholder="예: 새로운 키즈 편집샵" class="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 text-sm focus:outline-none focus:ring-2 focus:ring-sage/40">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-charcoal mb-1.5">국내 / 해외 구분 *</label>
+                    <select id="storeRegion" class="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-sage/40">
+                        <option value="domestic">🇰🇷 국내 판매처</option>
+                        <option value="global">🌍 해외 직구</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-charcoal mb-1.5">특징 태그 (쉼표로 구분)</label>
+                    <input type="text" id="storeTags" placeholder="예: 국내편집샵, 빠른배송, 정시오픈" class="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 text-sm focus:outline-none focus:ring-2 focus:ring-sage/40">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-charcoal mb-1.5">주요 안내 문구 *</label>
+                    <textarea id="storeDesc" required rows="2" placeholder="판매처 특징이나 오픈 방식을 간단히 입력하세요." class="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 text-sm focus:outline-none focus:ring-2 focus:ring-sage/40"></textarea>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-charcoal mb-1.5">사이트 URL *</label>
+                    <input type="url" id="storeUrl" required placeholder="https://..." class="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 text-sm focus:outline-none focus:ring-2 focus:ring-sage/40">
+                </div>
+                <div class="pt-2 flex gap-2">
+                    <button type="button" onclick="closeAddStoreModal()" class="flex-1 py-2.5 rounded-xl bg-stone-100 hover:bg-stone-200 text-charcoal text-sm font-bold transition-colors">취소</button>
+                    <button type="submit" class="flex-1 py-2.5 rounded-xl bg-sage hover:bg-[#3d684a] text-white text-sm font-bold shadow-sm transition-colors">추가하기</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 모달 2-2: + 중고 매물 등록 -->
+    <div id="addResaleModal" class="hidden fixed inset-0 z-50 bg-charcoal/50 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl shadow-2xl w-full max-w-md overflow-hidden animate-modal">
+            <div class="px-6 py-4 bg-cream border-b border-stone-200 flex items-center justify-between">
+                <h4 class="text-base font-extrabold text-charcoal flex items-center gap-2">
+                    <i class="fa-solid fa-recycle text-amber-600"></i> 중고 매물 등록
+                </h4>
+                <button onclick="closeAddResaleModal()" class="w-8 h-8 rounded-full hover:bg-stone-200 flex items-center justify-center text-stone-500">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <form id="addResaleForm" onsubmit="submitNewResale(event)" class="p-6 space-y-4">
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-charcoal mb-1.5">중고 플랫폼 *</label>
+                        <select id="resalePlatform" class="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-sage/40">
+                            <option value="번개장터">번개장터</option>
+                            <option value="당근마켓">당근마켓</option>
+                            <option value="중고나라/카페">중고나라/카페</option>
+                            <option value="뭉클 리마켓">뭉클 리마켓</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-charcoal mb-1.5">제품 상태 *</label>
+                        <select id="resaleCondition" class="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-sage/40">
+                            <option value="새상품(택포함)">새상품(택포함)</option>
+                            <option value="최상(1~2회 착용)">최상(1~2회 착용)</option>
+                            <option value="상(자연스러운 사용감)">상(자연스러운 사용감)</option>
+                            <option value="중(편하게 입힐용)">중(편하게 입힐용)</option>
+                        </select>
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-charcoal mb-1.5">제품명 / 패턴 *</label>
+                    <input type="text" id="resaleTitle" required placeholder="예: 던스 스웨덴 래디시 롱슬리브 98/104" class="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 text-sm focus:outline-none focus:ring-2 focus:ring-sage/40">
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-charcoal mb-1.5">사이즈 *</label>
+                        <input type="text" id="resaleSize" required placeholder="예: 86/92, 98/104" class="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 text-sm focus:outline-none focus:ring-2 focus:ring-sage/40">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-charcoal mb-1.5">판매 가격 *</label>
+                        <input type="text" id="resalePrice" required placeholder="예: 38,000원" class="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 text-sm focus:outline-none focus:ring-2 focus:ring-sage/40">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-charcoal mb-1.5">판매글 링크 (URL)</label>
+                    <input type="url" id="resaleUrl" placeholder="https://..." class="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 text-sm focus:outline-none focus:ring-2 focus:ring-sage/40">
+                </div>
+                <div class="pt-2 flex gap-2">
+                    <button type="button" onclick="closeAddResaleModal()" class="flex-1 py-2.5 rounded-xl bg-stone-100 hover:bg-stone-200 text-charcoal text-sm font-bold transition-colors">취소</button>
+                    <button type="submit" class="flex-1 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-sm font-bold shadow-sm transition-colors">등록하기</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 모달 3: PWA 앱 설치 가이드 -->
+    <div id="pwaGuideModal" class="hidden fixed inset-0 z-50 bg-charcoal/50 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl shadow-2xl w-full max-w-md overflow-hidden animate-modal">
+            <div class="px-6 py-4 bg-cream border-b border-stone-200 flex items-center justify-between">
+                <h4 class="text-base font-extrabold text-charcoal flex items-center gap-2">
+                    <i class="fa-solid fa-mobile-screen-button text-sage"></i> 앱 설치 가이드 (PWA)
+                </h4>
+                <button onclick="closePwaGuideModal()" class="w-8 h-8 rounded-full hover:bg-stone-200 flex items-center justify-center text-stone-500">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <div class="p-6 space-y-4 text-sm text-charcoalLight">
+                <div class="p-4 rounded-2xl bg-sageLight/50 border border-sage/20 space-y-2">
+                    <div class="font-extrabold text-sage flex items-center gap-2">
+                        <i class="fa-brands fa-apple text-base"></i> iOS (iPhone / iPad · Safari)
+                    </div>
+                    <ol class="list-decimal list-inside space-y-1 text-xs leading-relaxed text-charcoal">
+                        <li>하단 중앙의 <strong>공유(Share) <i class="fa-solid fa-arrow-up-from-bracket text-[10px]"></i></strong> 버튼을 누릅니다.</li>
+                        <li>메뉴를 아래로 내려 <strong>홈 화면에 추가</strong>를 선택합니다.</li>
+                        <li>우측 상단의 <strong>추가</strong>를 누르면 바탕화면에 앱 아이콘이 생성됩니다.</li>
+                    </ol>
+                </div>
+                <div class="p-4 rounded-2xl bg-mustardLight/60 border border-mustard/40 space-y-2">
+                    <div class="font-extrabold text-amber-800 flex items-center gap-2">
+                        <i class="fa-brands fa-android text-base"></i> Android (Chrome)
+                    </div>
+                    <ol class="list-decimal list-inside space-y-1 text-xs leading-relaxed text-charcoal">
+                        <li>상단의 <strong>앱 설치</strong> 버튼을 누르거나 우측 상단 <strong>메뉴(⋮)</strong>를 엽니다.</li>
+                        <li><strong>앱 설치</strong> 또는 <strong>홈 화면에 추가</strong>를 선택하면 설치가 완료됩니다.</li>
+                    </ol>
+                </div>
+                <button id="guideDirectInstallBtn" onclick="triggerPwaInstall()" class="hidden w-full py-2.5 rounded-xl bg-sage hover:bg-[#3d684a] text-white text-sm font-bold shadow-sm transition-colors">
+                    지금 바로 앱 설치하기
+                </button>
+                <button onclick="closePwaGuideModal()" class="w-full py-2.5 rounded-xl bg-stone-100 hover:bg-stone-200 text-charcoal text-sm font-bold transition-colors">
+                    닫기
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 모달 4: PWA 배포 파일 보기 -->
+    <div id="pwaFilesModal" class="hidden fixed inset-0 z-50 bg-charcoal/50 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl shadow-2xl w-full max-w-2xl max-h-[85vh] flex flex-col overflow-hidden animate-modal">
+            <div class="px-6 py-4 bg-cream border-b border-stone-200 flex items-center justify-between">
+                <h4 class="text-base font-extrabold text-charcoal flex items-center gap-2">
+                    <i class="fa-solid fa-code text-coral"></i> PWA 배포 파일 보기 (Netlify / Vercel용)
+                </h4>
+                <button onclick="closePwaFilesModal()" class="w-8 h-8 rounded-full hover:bg-stone-200 flex items-center justify-center text-stone-500">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <div class="p-6 overflow-y-auto space-y-5 text-xs">
+                <p class="text-charcoalLight leading-relaxed">
+                    실제 HTTPS 도메인에 배포할 때 아래 두 파일을 <code class="px-1.5 py-0.5 rounded bg-cream text-charcoal font-bold">index.html</code>과 같은 폴더에 추가하면 완벽한 프로덕션 PWA가 동작합니다.
+                </p>
+                <div class="space-y-2">
+                    <div class="flex items-center justify-between">
+                        <span class="font-extrabold text-sm text-charcoal">1. manifest.json</span>
+                        <button onclick="copySnippet('manifestSnippet')" class="px-3 py-1 rounded-lg bg-sage text-white font-bold hover:bg-[#3d684a] transition-colors">
+                            <i class="fa-regular fa-copy mr-1"></i> 복사
+                        </button>
+                    </div>
+                    <pre id="manifestSnippet" class="p-3.5 rounded-2xl bg-charcoal text-cream text-[11px] overflow-x-auto leading-relaxed">{
+  "name": "DUNS HUB | 던스 스웨덴 오픈런 모음",
+  "short_name": "DUNS HUB",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#FAF8F5",
+  "theme_color": "#4A7C59",
+  "icons": [
+    { "src": "./icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "./icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}</pre>
+                </div>
+                <div class="space-y-2">
+                    <div class="flex items-center justify-between">
+                        <span class="font-extrabold text-sm text-charcoal">2. sw.js (Service Worker)</span>
+                        <button onclick="copySnippet('swSnippet')" class="px-3 py-1 rounded-lg bg-sage text-white font-bold hover:bg-[#3d684a] transition-colors">
+                            <i class="fa-regular fa-copy mr-1"></i> 복사
+                        </button>
+                    </div>
+                    <pre id="swSnippet" class="p-3.5 rounded-2xl bg-charcoal text-cream text-[11px] overflow-x-auto leading-relaxed">const CACHE_NAME = 'duns-hub-v1';
+const ASSETS = ['./', './index.html', './manifest.json'];
+
+self.addEventListener('install', (e) => {
+  e.waitUntil(caches.open(CACHE_NAME).then((c) => c.addAll(ASSETS)));
+  self.skipWaiting();
+});
+
+self.addEventListener('fetch', (e) => {
+  e.respondWith(
+    caches.match(e.request).then((res) => res || fetch(e.request))
+  );
+});</pre>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 토스트 메시지 -->
+    <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-5 py-3 rounded-2xl bg-charcoal text-white text-xs sm:text-sm font-semibold shadow-xl flex items-center gap-2 opacity-0 pointer-events-none transition-all duration-300">
+        <i class="fa-solid fa-circle-check text-sageLight"></i>
+        <span id="toastMsg">저장되었습니다.</span>
+    </div>
+
     <script>
         // ==========================================
         // 1. 광고 팝업 설정 (첫 클릭 100%, 2번째부터 70%)
@@ -623,6 +917,7 @@
         };
         let pendingResaleUrl = null;
         let pendingNoticePopup = null;
+
         // ==========================================
         // 2. 기본 데이터 (판매처 & 기본 중고 안내)
         // ==========================================
@@ -1065,7 +1360,6 @@
             const grid = document.getElementById('storeGrid');
             if (!grid) return;
 
-            // HTML 속성 및 인라인 인자 이스케이프 헬퍼
             const escapeAttr = (str) => String(str || '')
                 .replace(/&/g, '&amp;')
                 .replace(/"/g, '&quot;')
@@ -1100,7 +1394,6 @@
                 const memoText = live && live.memo ? String(live.memo) : '';
                 const safeMemo = escapeAttr(memoText);
 
-                // 상태별 시인성 강조 구분 (오픈예정·공지감지 > 품절주의·재입고 > 일반 판매중)
                 const isOpenAlert = Boolean(
                     live && (live.status === '오픈예정' || live.hasNoticeDate || /오픈|프리오더|공지\s*감지/.test(memoText))
                 );
@@ -1130,7 +1423,6 @@
                     }"></span>${escapeAttr(live.status)}</span>`
                     : '';
 
-                // 실시간 감지 문구(live.memo) 박스 스타일링
                 let liveMemoHtml = '';
                 if (memoText) {
                     if (isOpenAlert) {
@@ -1153,7 +1445,6 @@
                     }
                 }
 
-                // 공지 팝업 이미지가 감지된 판매처에만 버튼 표시
                 const popupBtnHtml = (live && live.popupImage)
                     ? `<button onclick="handleNoticePopupClick('${escapeJsArg(store.name)}', '${escapeJsArg(live.popupImage)}')" class="w-full py-2 rounded-xl bg-mustardLight hover:bg-amber-200 text-amber-800 text-xs font-extrabold transition-colors flex items-center justify-center gap-1.5">
                         <i class="fa-regular fa-image"></i> 공지 팝업 보기
@@ -1541,11 +1832,6 @@
                 imgEl.classList.remove('hidden');
             }
             if (fallbackEl) fallbackEl.classList.add('hidden');
-        }
-
-        function closeNoticePopupModal() {
-            document.getElementById('noticePopupModal').classList.add('hidden');
-            document.getElementById('noticePopupImg').src = '';
         }
 
         function closeAdAndGoResale() {

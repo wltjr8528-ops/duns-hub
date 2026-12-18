@@ -1112,6 +1112,7 @@ self.addEventListener('fetch', (e) => {
             renderResales();
             renderCalendar();
             syncExternalResales(false);
+            syncExternalSchedules();
         }
 
         function updateStats() {
@@ -1590,6 +1591,25 @@ self.addEventListener('fetch', (e) => {
                 if (iconEl) {
                     setTimeout(() => iconEl.classList.remove('fa-spin'), 400);
                 }
+            }
+        }
+
+        // 외부 자동 감지 파일(schedules.json) 연동
+        async function syncExternalSchedules() {
+            try {
+                const res = await fetch('./schedules.json?t=' + Date.now(), { cache: 'no-store' });
+                if (!res.ok) return;
+                const data = await res.json();
+                if (Array.isArray(data.items) && data.items.length > 0) {
+                    const userSchedules = schedules.filter(item => !String(item.id).startsWith('auto-st-'));
+                    schedules = [...data.items, ...userSchedules];
+                    saveData();
+                    updateStats();
+                    renderSchedules();
+                    renderCalendar();
+                }
+            } catch (err) {
+                console.info('[DUNS HUB] schedules.json 아직 없음:', err.message);
             }
         }
 

@@ -6,6 +6,57 @@ from datetime import datetime, timezone, timedelta
 
 KST = timezone(timedelta(hours=9))
 
+MONITOR_STORES = [
+    {
+        "id": "auto-st-1",
+        "storeName": "포레포레",
+        "region": "domestic",
+        "url": "https://www.foretforet.com/shop/shopbrand.html?type=N&xcode=021&mcode=001&scode=090",
+    },
+    {
+        "id": "auto-st-2",
+        "storeName": "해피리틀애틱",
+        "region": "domestic",
+        "url": "https://happylittleattic.kr/collections/duns-sweden",
+    },
+    {
+        "id": "auto-st-3",
+        "storeName": "커들리버니",
+        "region": "domestic",
+        "url": "https://cuddlybunny.co.kr/product/list.html?cate_no=72",
+    },
+    {
+        "id": "auto-st-4",
+        "storeName": "뭉클 (mnkl.)",
+        "region": "domestic",
+        "url": "https://mnkl.co.kr/category/duns-sweden/254/",
+    },
+    {
+        "id": "auto-st-5",
+        "storeName": "루리 (rulii)",
+        "region": "domestic",
+        "url": "https://m.rulii.co.kr/product/list_thumb.html?cate_no=338",
+    },
+    {
+        "id": "auto-st-6",
+        "storeName": "구름 (gurm)",
+        "region": "domestic",
+        "url": "https://www.gurm.kr/product/list.html?cate_no=70",
+    },
+    {
+        "id": "auto-st-7",
+        "storeName": "블링앤온 (Bling&On)",
+        "region": "domestic",
+        "url": "https://www.blingandon.com/untitled-18",
+    },
+    {
+        "id": "auto-st-8",
+        "storeName": "DUNS Sweden 공식몰",
+        "region": "global",
+        "url": "https://www.officialdunssweden.se/",
+    },
+]
+
 
 def _make_headers(referer="https://www.daangn.com/"):
     return {
@@ -196,6 +247,62 @@ def fetch_mnkl(limit=2):
     return items
 
 
+def detect_store_schedules(now_str):
+    """8개 판매처의 오픈/재입고/신상품 키워드를 자동 감지해 schedules.json용 데이터를 생성합니다."""
+    results = []
+    date_part = now_str.split(" ")[0]
+    time_part = now_str.split(" ")[1] if len(now_str.split(" ")) > 1 else "00:00"
+
+    for store in MONITOR_STORES:
+        url = store["url"]
+        status = "판매중"
+        sched_type = "official"
+        memo = "자동 스캔 완료 (상세 공지는 사이트 확인)"
+        try:
+            req = urllib.request.Request(url, headers=_make_headers(url))
+            with urllib.request.urlopen(req, timeout=15) as resp:
+                html = resp.read().decode("utf-8", errors="ignore").lower()
+                plain = re.sub(r"<[^>]+>", " ", html)
+
+                soldout_hits = len(re.findall(r"sold\s*out|품절", plain))
+                restock_hits = len(re.findall(r"restock|재입고|리오더|취소분|반품분", plain))
+                open_hits = len(re.findall(r"오픈예정|coming\s*soon|pre-?order|프리오더|new\s*arrival", plain))
+
+                if open_hits >= 1:
+                    status = "오픈예정"
+                    memo = f"오픈/프리오더 키워드 감지 ({now_str})"
+                elif restock_hits >= 1:
+                    status = "품절주의"
+                    sched_type = "restock"
+                    memo = f"재입고/리오더 키워드 감지 ({now_str})"
+                elif soldout_hits >= 5:
+                    status = "품절주의"
+                    memo = f"품절 상품 다수 감지 ({now_str})"
+                else:
+                    status = "판매중"
+                    memo = f"정상 접속·판매 중 ({now_str})"
+        except Exception as e:
+            print(f"[경고] 판매처 감지 실패 ({store['storeName']}): {e}")
+            memo = f"접속 지연으로 확인 필요 ({now_str})"
+
+        results.append(
+            {
+                "id": store["id"],
+                "storeName": store["storeName"],
+                "region": store["region"],
+                "status": status,
+                "season": f"[{status}] 자동 감지 상태",
+                "date": date_part,
+                "time": time_part,
+                "type": sched_type,
+                "originalOpenDate": "",
+                "url": url,
+                "memo": memo,
+            }
+        )
+    return results
+
+
 def main():
     now_str = datetime.now(KST).strftime("%Y-%m-%d %H:%M KST")
     # 목표 비율 4 : 2 : 2 : 2 (당근마켓 4, 번개장터 2, 중고나라/카페 2, 뭉클 리마켓 2)
@@ -239,6 +346,18 @@ def main():
         json.dump(output, f, ensure_ascii=False, indent=2)
 
     print(f"resales.json 생성 완료: {len(items)}건 ({now_str})")
+
+    # 판매처 오픈/리오더/재입고 자동 감지 결과 저장
+    schedules = detect_store_schedules(now_str)
+    sched_output = {
+        "updatedAt": now_str,
+        "count": len(schedules),
+        "items": schedules,
+    }
+    with open("schedules.json", "w", encoding="utf-8") as f:
+        json.dump(sched_output, f, ensure_ascii=False, indent=2)
+
+    print(f"schedules.json 생성 완료: {len(schedules)}건 ({now_str})")
 
 
 if __name__ == "__main__":

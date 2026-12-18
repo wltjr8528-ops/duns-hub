@@ -1439,7 +1439,7 @@ self.addEventListener('fetch', (e) => {
             const grid = document.getElementById('resaleGrid');
             if (!grid) return;
 
-            const filtered = resales.filter(item => {
+            let filtered = resales.filter(item => {
                 const matchPlatform = currentResaleFilter === 'all' || item.platform === currentResaleFilter;
                 const matchSearch = !currentSearch ||
                     item.title.toLowerCase().includes(currentSearch) ||
@@ -1447,6 +1447,24 @@ self.addEventListener('fetch', (e) => {
                     item.size.toLowerCase().includes(currentSearch);
                 return matchPlatform && matchSearch;
             });
+
+            // '전체' 탭에서는 당근마켓(4) : 번개장터(2) : 중고나라/카페(2) : 뭉클 리마켓(2) 비율로 노출
+            if (currentResaleFilter === 'all' && !currentSearch) {
+                const quotas = {
+                    '당근마켓': 4,
+                    '번개장터': 2,
+                    '중고나라/카페': 2,
+                    '뭉클 리마켓': 2
+                };
+                const balanced = [];
+                Object.entries(quotas).forEach(([platform, maxCount]) => {
+                    const matched = filtered.filter(item => item.platform === platform).slice(0, maxCount);
+                    balanced.push(...matched);
+                });
+                // 목표 비율에 없는 플랫폼 매물이 있으면 뒤에 추가
+                const others = filtered.filter(item => !(item.platform in quotas));
+                filtered = [...balanced, ...others];
+            }
 
             if (filtered.length === 0) {
                 grid.innerHTML = `<div class="col-span-full bg-white rounded-3xl border border-stone-200 p-10 text-center text-sm text-charcoalLight">조건에 맞는 중고 매물이 없습니다.</div>`;

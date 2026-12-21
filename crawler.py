@@ -181,15 +181,18 @@ def fetch_bunjang(keyword="던스스웨덴", limit=2):
     items = []
     seen = set()
 
-    # 1차: 공식 검색 API (신규 엔드포인트 및 구 엔드포인트 순차 시도)
+    # 1차: 공식 검색 API (최신 v2/v1 엔드포인트 순차 시도)
     api_urls = [
-        f"https://api.bunjang.co.kr/api/1/find_v2.json?q={query}&order=date&page=0&n={limit * 3}",
-        f"https://api.bunjang.co.kr/api/pms/v2/search/product?q={query}&order=date&page=0&n={limit * 3}",
+        f"https://api.bunjang.co.kr/api/1/find_v2.json?q={query}&order=date&page=0&n={limit * 3}&version=4",
+        f"https://api.bunjang.co.kr/api/pms/v3/search/product?q={query}&order=date&page=0&n={limit * 3}",
+        f"https://api.bunjang.co.kr/api/1/search/products.json?q={query}&order=date&page=0&n={limit * 3}",
     ]
     for api_url in api_urls:
         if len(items) >= limit:
             break
-        req = urllib.request.Request(api_url, headers=_make_headers("https://m.bunjang.co.kr/"))
+        headers = _make_headers("https://m.bunjang.co.kr/")
+        headers["Accept"] = "application/json, text/plain, */*"
+        req = urllib.request.Request(api_url, headers=headers)
         try:
             with urllib.request.urlopen(req, timeout=15) as resp:
                 data = json.loads(resp.read().decode("utf-8", errors="ignore"))
@@ -231,6 +234,7 @@ def fetch_bunjang(keyword="던스스웨덴", limit=2):
         try:
             with urllib.request.urlopen(req, timeout=15) as resp:
                 raw_text = resp.read().decode("utf-8", errors="ignore")
+                parsed_count = 0
                 for m in re.finditer(r'href="(/products/(\d+)[^"]*)"[^>]*>(.*?)</a>', raw_text, re.S):
                     href, pid = m.group(1), m.group(2)
                     if pid in seen:
@@ -259,8 +263,10 @@ def fetch_bunjang(keyword="던스스웨덴", limit=2):
                             "url": f"https://m.bunjang.co.kr{href}",
                         }
                     )
+                    parsed_count += 1
                     if len(items) >= limit:
                         break
+                print(f"[번개 웹 체크] {web_url} -> {parsed_count}건 (HTML {len(raw_text)} bytes)")
         except Exception as e:
             print(f"[경고] 번개장터 웹 수집 실패 ({keyword}): {e}")
 

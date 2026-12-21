@@ -3,13 +3,30 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>DUNS HUB | 던스 스웨덴 오픈런 모음</title>
+    <title>DUNS HUB | 던스스웨덴 오픈런·직구·재입고·중고 매물 모음</title>
+    <!-- SEO 핵심 메타 태그 -->
+    <meta name="description" content="던스스웨덴(DUNS Sweden) 국내 편집샵 7곳, 스웨덴 본사 공식 직구몰, 신상 오픈런·재입고 일정과 당근·번개장터·중고나라·뭉클 중고 매물을 한눈에 모아보는 오픈런 대시보드입니다.">
+    <meta name="keywords" content="던스스웨덴, DUNS Sweden, 던스 오픈런, 던스 재입고, 던스 직구, 던스 중고, 포레포레, 해피리틀애틱, 커들리버니, 뭉클, 래디시, 머쉬룸, 북유럽 아동복, 오가닉 아기옷">
+    <meta name="robots" content="index, follow">
+    <link rel="canonical" href="https://twostarhouse.com/">
+    <!-- Open Graph (카카오톡 · 블로그 · 스레드 · 인스타 공유 미리보기) -->
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="DUNS HUB | 던스스웨덴 오픈런 모음">
+    <meta property="og:title" content="DUNS HUB | 던스스웨덴 오픈런·직구·재입고·중고 매물 모음">
+    <meta property="og:description" content="국내 편집샵 오픈런 일정부터 스웨덴 본사 직구, 당근·번개·중고나라·뭉클 최신 매물까지 한곳에서 확인하세요.">
+    <meta property="og:url" content="https://twostarhouse.com/">
+    <meta property="og:image" content="https://twostarhouse.com/icon-512.png">
+    <meta property="og:locale" content="ko_KR">
+    <!-- 트위터 / X 카드 -->
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="DUNS HUB | 던스스웨덴 오픈런 모음">
+    <meta name="twitter:description" content="던스스웨덴 국내·해외 판매처, 오픈런 일정, 실시간 중고 매물을 한눈에 모아보세요.">
+    <meta name="twitter:image" content="https://twostarhouse.com/icon-512.png">
     <!-- PWA & Mobile App Meta Tags -->
     <meta name="theme-color" content="#4A7C59">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="DUNS HUB">
-    <meta name="description" content="던스 스웨덴(DUNS Sweden) 국내·해외 판매처와 시즌별 신상품 출시 및 재입고 일정을 한눈에 보는 오픈런 모음 앱">
     <!-- 네이버 서치어드바이저 사이트 소유 확인 -->
     <meta name="naver-site-verification" content="8dbb319a3a00f04024b08db2abb89c3dae9149bb" />
     <!-- 구글 서치 콘솔 사이트 소유 확인 -->
@@ -554,7 +571,7 @@
             </div>
         </section>
 
-        <!-- 4-2. 던스 옷 오래 입히는 필수템 4선 (쿠팡 파트너스 단축 링크) -->
+        <!-- 4-2. 던스 옷 오래 입히는 필수템 4선 (쿠팡 파트너스 이미지 배너) -->
         <section id="careItemsSection" class="space-y-4 pt-2">
             <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
                 <div>
@@ -717,7 +734,7 @@
         </div>
     </footer>
 
-    <!-- 광고 팝업 모달 (중고 매물 / 공지 팝업 클릭 시: 첫 클릭 100%, 이후 70% 확률) -->
+    <!-- 광고 팝업 모달 (중고 매물 / 공지 팝업 클릭 시: 첫 클릭 100%, 이후 40% 확률) -->
     <div id="adPopupModal" class="hidden fixed inset-0 z-50 bg-charcoal/60 backdrop-blur-sm flex items-center justify-center p-4">
         <div class="relative bg-white rounded-3xl shadow-2xl w-full max-w-[340px] overflow-hidden animate-modal pt-10 px-5 pb-5 flex flex-col items-center gap-3">
             <!-- 광고 배너와 겹치지 않는 폼 내부 우측 상단 닫기(X) 버튼 -->
@@ -1079,42 +1096,6 @@ self.addEventListener('fetch', (e) => {
         let pendingResaleUrl = null;
         let pendingNoticePopup = null;
 
-        // 던스 애용자 인기 옷 관리 필수템 4선 (쿠팡 파트너스 단축 URL로 교체해 사용하세요)
-        const CARE_ITEMS = [
-            {
-                badge: '물빠짐 방지',
-                icon: 'fa-droplet',
-                iconBg: 'bg-coralLight text-coral',
-                title: '닥터베크만 컬러&더트 콜렉터 이염방지 시트',
-                desc: '쨍한 레드·그린 컬러 패턴도 이염 걱정 없이 간편하게 세탁할 수 있습니다.',
-                url: 'https://link.coupang.com/' // 발급받은 단축 URL로 교체
-            },
-            {
-                badge: '오가닉 전용',
-                icon: 'fa-pump-soap',
-                iconBg: 'bg-sageLight text-sage',
-                title: '르주르 아기 세제 (베이비 중성 액체세제)',
-                desc: '중성 세제로 세탁해야 오가닉 면의 부드러움과 선명한 색감이 오래 유지됩니다.',
-                url: 'https://link.coupang.com/' // 발급받은 단축 URL로 교체
-            },
-            {
-                badge: '보관·정리',
-                icon: 'fa-shirt',
-                iconBg: 'bg-mustardLight text-amber-700',
-                title: '유아 논슬립 벨벳 / 키즈 옷걸이',
-                desc: '작은 사이즈 바디수트·맨투맨도 흘러내리지 않고 목 늘어남 없이 보관합니다.',
-                url: 'https://link.coupang.com/' // 발급받은 단축 URL로 교체
-            },
-            {
-                badge: '보풀 방지',
-                icon: 'fa-shield-halved',
-                iconBg: 'bg-stone-100 text-charcoal',
-                title: '촘촘 미세 그물 원통형 세탁망 세트',
-                desc: '옷을 뒤집어 촘촘한 망에 넣어 돌리면 프린팅과 시보리 손상을 줄여줍니다.',
-                url: 'https://link.coupang.com/' // 발급받은 단축 URL로 교체
-            }
-        ];
-
         // ==========================================
         // 2. 기본 데이터 (판매처 & 기본 중고 안내)
         // ==========================================
@@ -1185,7 +1166,6 @@ self.addEventListener('fetch', (e) => {
             }
         ];
 
-        // 가짜 예시 일정은 비워두고, 실제 공지 감지(schedules.json) 또는 직접 등록한 일정만 표시
         const DEFAULT_SCHEDULES = [];
 
         const DEFAULT_RESALES = [
@@ -1290,7 +1270,6 @@ self.addEventListener('fetch', (e) => {
             renderSchedules();
             renderStores();
             renderResales();
-            renderCareItems();
             renderCalendar();
             syncExternalSchedules();
             syncExternalResales(false);
@@ -1573,30 +1552,6 @@ self.addEventListener('fetch', (e) => {
             saveData();
             renderResales();
             showToast('중고 매물이 삭제되었습니다.');
-        }
-
-        function renderCareItems() {
-            const grid = document.getElementById('careItemsGrid');
-            if (!grid) return;
-            grid.innerHTML = CARE_ITEMS.map(item => `
-                <article class="bg-white rounded-3xl border border-stone-200/80 shadow-xs hover:shadow-md transition-all p-5 flex flex-col justify-between gap-4">
-                    <div class="space-y-3">
-                        <div class="flex items-center justify-between gap-2">
-                            <span class="w-9 h-9 rounded-2xl ${item.iconBg} flex items-center justify-center text-sm shrink-0">
-                                <i class="fa-solid ${item.icon}"></i>
-                            </span>
-                            <span class="px-2.5 py-0.5 rounded-full bg-cream text-charcoalLight text-[10px] font-extrabold">${item.badge}</span>
-                        </div>
-                        <div>
-                            <h4 class="text-sm font-extrabold text-charcoal leading-snug">${item.title}</h4>
-                            <p class="text-xs text-charcoalLight mt-1.5 leading-relaxed">${item.desc}</p>
-                        </div>
-                    </div>
-                    <a href="${item.url}" target="_blank" rel="noopener noreferrer" class="w-full py-2.5 rounded-xl bg-sageLight hover:bg-sage text-sage hover:text-white text-xs font-extrabold text-center transition-colors">
-                        쿠팡에서 최저가 보기 <i class="fa-solid fa-arrow-up-right-from-square text-[10px] ml-1"></i>
-                    </a>
-                </article>
-            `).join('');
         }
 
         // ==========================================

@@ -611,31 +611,29 @@
 
     <!-- 광고 팝업 모달 (중고 매물 / 공지 팝업 클릭 시: 첫 클릭 100%, 이후 70% 확률) -->
     <div id="adPopupModal" class="hidden fixed inset-0 z-50 bg-charcoal/60 backdrop-blur-sm flex items-center justify-center p-4">
-        <div class="bg-white rounded-3xl shadow-2xl w-full max-w-sm overflow-hidden animate-modal">
-            <div class="px-5 py-3.5 bg-cream border-b border-stone-200 flex items-center justify-between">
-                <span class="text-xs font-extrabold text-charcoal flex items-center gap-1.5">
-                    <span class="px-1.5 py-0.5 rounded bg-coralLight text-coral text-[10px]">AD</span> 추천 육아·생활템
-                </span>
-                <button onclick="closeAdAndGoResale()" class="w-7 h-7 rounded-full hover:bg-stone-200 flex items-center justify-center text-stone-500" aria-label="닫고 계속 보기">
-                    <i class="fa-solid fa-xmark text-sm"></i>
+        <div class="relative bg-white rounded-3xl shadow-2xl w-full max-w-[340px] overflow-hidden animate-modal pt-10 px-5 pb-5 flex flex-col items-center gap-3">
+            <!-- 광고 배너와 겹치지 않는 폼 내부 우측 상단 닫기(X) 버튼 -->
+            <span class="absolute top-3.5 left-4 text-[11px] font-extrabold text-charcoal flex items-center gap-1.5">
+                <span class="px-1.5 py-0.5 rounded bg-coralLight text-coral text-[10px]">AD</span> 추천 육아·생활템
+            </span>
+            <button onclick="closeAdAndGoResale()" class="absolute top-2.5 right-2.5 w-8 h-8 rounded-full bg-stone-100 hover:bg-stone-200 flex items-center justify-center text-charcoal transition-colors" aria-label="닫고 계속 보기">
+                <i class="fa-solid fa-xmark text-sm"></i>
+            </button>
+
+            <div class="w-[300px] h-[250px] rounded-2xl overflow-hidden border border-stone-100 shadow-xs flex items-center justify-center">
+                <script src="https://ads-partners.coupang.com/g.js"></script>
+                <script>
+                    new PartnersCoupang.G({"id":1069037,"template":"carousel","trackingCode":"AF8089594","width":"300","height":"250","tsource":""});
+                </script>
+            </div>
+            <div class="w-full">
+                <button onclick="closeAdAndGoResale()" class="w-full py-2.5 rounded-xl bg-stone-100 hover:bg-stone-200 text-charcoal text-xs font-bold transition-colors">
+                    닫고 계속 보기
                 </button>
             </div>
-            <div class="p-5 flex flex-col items-center gap-4">
-                <div class="w-[300px] h-[250px] rounded-2xl overflow-hidden border border-stone-100 shadow-xs flex items-center justify-center">
-                    <script src="https://ads-partners.coupang.com/g.js"></script>
-                    <script>
-                        new PartnersCoupang.G({"id":1069037,"template":"carousel","trackingCode":"AF8089594","width":"300","height":"250","tsource":""});
-                    </script>
-                </div>
-                <div class="w-full space-y-2">
-                    <button onclick="closeAdAndGoResale()" class="w-full py-2.5 rounded-xl bg-stone-100 hover:bg-stone-200 text-charcoal text-xs font-bold transition-colors">
-                        닫고 계속 보기
-                    </button>
-                </div>
-                <p class="text-[10px] text-stone-400 text-center leading-relaxed">
-                    이 포스팅은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.
-                </p>
-            </div>
+            <p class="text-[10px] text-stone-400 text-center leading-relaxed">
+                이 포스팅은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.
+            </p>
         </div>
     </div>
 

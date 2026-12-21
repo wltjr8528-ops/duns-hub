@@ -176,44 +176,94 @@ def fetch_daangn(keyword="던스스웨덴", limit=4):
 
 
 def fetch_bunjang(keyword="던스스웨덴", limit=2):
-    """번개장터 공식 검색 API(JSON)에서 매물과 썸네일 이미지를 수집합니다."""
+    """번개장터 API + 모바일 웹 검색 페이지를 순차 시도해 매물을 수집합니다."""
     query = urllib.parse.quote(keyword)
-    url = f"https://api.bunjang.co.kr/api/1/find_v2.json?q={query}&order=date&page=0&n={limit * 3}"
     items = []
     seen = set()
-    req = urllib.request.Request(url, headers=_make_headers("https://m.bunjang.co.kr/"))
-    try:
-        with urllib.request.urlopen(req, timeout=15) as resp:
-            data = json.loads(resp.read().decode("utf-8", errors="ignore"))
-            for node in data.get("list", []):
-                pid = node.get("pid")
-                name = node.get("name")
-                price_raw = node.get("price")
-                image = str(node.get("product_image") or "").replace("{res}", "292")
-                if not pid or not name or str(pid) in seen:
-                    continue
-                seen.add(str(pid))
-                try:
-                    price = f"{int(price_raw):,}원" if price_raw is not None else "가격 본문 확인"
-                except (ValueError, TypeError):
-                    price = f"{price_raw}원"
-                items.append(
-                    {
-                        "id": f"auto-bj-{pid}",
-                        "platform": "번개장터",
-                        "title": str(name).strip()[:60],
-                        "size": "본문 확인",
-                        "price": price,
-                        "condition": "중고(자동수집)",
-                        "uploadedAt": "최신",
-                        "image": image,
-                        "url": f"https://m.bunjang.co.kr/products/{pid}",
-                    }
-                )
-                if len(items) >= limit:
-                    break
-    except Exception as e:
-        print(f"[경고] 번개장터 API 수집 실패 ({keyword}): {e}")
+
+    # 1차: 공식 검색 API (신규 엔드포인트 및 구 엔드포인트 순차 시도)
+    api_urls = [
+        f"https://api.bunjang.co.kr/api/1/find_v2.json?q={query}&order=date&page=0&n={limit * 3}",
+        f"https://api.bunjang.co.kr/api/pms/v2/search/product?q={query}&order=date&page=0&n={limit * 3}",
+    ]
+    for api_url in api_urls:
+        if len(items) >= limit:
+            break
+        req = urllib.request.Request(api_url, headers=_make_headers("https://m.bunjang.co.kr/"))
+        try:
+            with urllib.request.urlopen(req, timeout=15) as resp:
+                data = json.loads(resp.read().decode("utf-8", errors="ignore"))
+                node_list = data.get("list") or data.get("data", {}).get("list") or []
+                for node in node_list:
+                    pid = node.get("pid")
+                    name = node.get("name")
+                    price_raw = node.get("price")
+                    image = str(node.get("product_image") or "").replace("{res}", "292")
+                    if not pid or not name or str(pid) in seen:
+                        continue
+                    seen.add(str(pid))
+                    try:
+                        price = f"{int(price_raw):,}원" if price_raw is not None else "가격 본문 확인"
+                    except (ValueError, TypeError):
+                        price = f"{price_raw}원"
+                    items.append(
+                        {
+                            "id": f"auto-bj-{pid}",
+                            "platform": "번개장터",
+                            "title": str(name).strip()[:60],
+                            "size": "본문 확인",
+                            "price": price,
+                            "condition": "중고(자동수집)",
+                            "uploadedAt": "최신",
+                            "image": image,
+                            "url": f"https://m.bunjang.co.kr/products/{pid}",
+                        }
+                    )
+                    if len(items) >= limit:
+                        break
+        except Exception as e:
+            print(f"[경고] 번개장터 API 수집 실패 ({keyword}): {e}")
+
+    # 2차: 모바일 웹 검색 페이지 HTML/JSON 폴백 파싱
+    if len(items) < limit:
+        web_url = f"https://m.bunjang.co.kr/search/products?q={query}"
+        req = urllib.request.Request(web_url, headers=_make_headers("https://m.bunjang.co.kr/"))
+        try:
+            with urllib.request.urlopen(req, timeout=15) as resp:
+                raw_text = resp.read().decode("utf-8", errors="ignore")
+                for m in re.finditer(r'href="(/products/(\d+)[^"]*)"[^>]*>(.*?)</a>', raw_text, re.S):
+                    href, pid = m.group(1), m.group(2)
+                    if pid in seen:
+                        continue
+                    inner_html = m.group(3)
+                    img_m = re.search(r'<img[^>]+src="([^"]+)"', inner_html, re.I)
+                    image = img_m.group(1).strip() if img_m else ""
+                    block = re.sub(r"<[^>]+>", " ", inner_html)
+                    block = re.sub(r"\s+", " ", block).strip()
+                    if not block or len(block) < 3:
+                        continue
+                    seen.add(pid)
+                    price_m = re.search(r"([\d,]+)\s*원", block)
+                    price = price_m.group(0) if price_m else "가격 본문 확인"
+                    title = block.replace(price, "").strip()[:60] if price_m else block[:60]
+                    items.append(
+                        {
+                            "id": f"auto-bj-{pid}",
+                            "platform": "번개장터",
+                            "title": title,
+                            "size": "본문 확인",
+                            "price": price,
+                            "condition": "중고(자동수집)",
+                            "uploadedAt": "최신",
+                            "image": image,
+                            "url": f"https://m.bunjang.co.kr{href}",
+                        }
+                    )
+                    if len(items) >= limit:
+                        break
+        except Exception as e:
+            print(f"[경고] 번개장터 웹 수집 실패 ({keyword}): {e}")
+
     return items
 
 

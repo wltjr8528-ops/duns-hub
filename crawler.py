@@ -71,52 +71,107 @@ def _make_headers(referer="https://www.daangn.com/"):
     }
 
 
+def _parse_daangn_html(raw_text, seen, limit):
+    """당근마켓 HTML(a 태그 + script 내 JSON 데이터)에서 매물을 이중 추출합니다."""
+    items = []
+
+    # 1차: /kr/buy-sell/ 및 /articles/ 링크 기반 HTML 파싱
+    link_patterns = [
+        r'href="(/kr/buy-sell/[^"?#]+)"[^>]*>(.*?)</a>',
+        r'href="(/articles/\d+[^"?#]*)"[^>]*>(.*?)</a>',
+    ]
+    for pat in link_patterns:
+        for m in re.finditer(pat, raw_text, re.S):
+            href = m.group(1)
+            if href in seen or "/buy-sell/?" in href:
+                continue
+            inner_html = m.group(2)
+            img_m = re.search(r'<img[^>]+src="([^"]+)"', inner_html, re.I)
+            image = img_m.group(1).strip() if img_m else ""
+            block = re.sub(r"<[^>]+>", " ", inner_html)
+            block = re.sub(r"\s+", " ", block).strip()
+            if not block or len(block) < 3:
+                continue
+            seen.add(href)
+            price_m = re.search(r"([\d,]+)\s*원", block)
+            price = price_m.group(0) if price_m else "가격 본문 확인"
+            title = block.replace(price, "").strip()[:60] if price_m else block[:60]
+            items.append(
+                {
+                    "id": f"auto-dg-{abs(hash(href)) % 100000000}",
+                    "platform": "당근마켓",
+                    "title": title,
+                    "size": "본문 확인",
+                    "price": price,
+                    "condition": "중고(자동수집)",
+                    "uploadedAt": "최신",
+                    "image": image,
+                    "url": f"https://www.daangn.com{href}",
+                }
+            )
+            if len(items) >= limit:
+                return items
+
+    # 2차: JSON(application/ld+json 또는 스크립트 내 href/title/price) 폴백 파싱
+    for m in re.finditer(
+        r'"href"\s*:\s*"(/kr/buy-sell/[^"]+)"[^}]{0,400}"title"\s*:\s*"([^"]+)"',
+        raw_text,
+    ):
+        href, title = m.group(1), m.group(2)
+        if href in seen:
+            continue
+        seen.add(href)
+        ctx = raw_text[m.start() : m.start() + 800]
+        price_m = re.search(r'"price"\s*:\s*"?(\d+(?:\.\d+)?)"?', ctx)
+        if price_m:
+            try:
+                price = f"{int(float(price_m.group(1))):,}원"
+            except ValueError:
+                price = "가격 본문 확인"
+        else:
+            price = "가격 본문 확인"
+        img_m = re.search(r'"thumbnail"\s*:\s*"(https?:[^"]+)"', ctx)
+        image = img_m.group(1).replace("\\/", "/") if img_m else ""
+        items.append(
+            {
+                "id": f"auto-dg-{abs(hash(href)) % 100000000}",
+                "platform": "당근마켓",
+                "title": title.strip()[:60],
+                "size": "본문 확인",
+                "price": price,
+                "condition": "중고(자동수집)",
+                "uploadedAt": "최신",
+                "image": image,
+                "url": f"https://www.daangn.com{href}",
+            }
+        )
+        if len(items) >= limit:
+            break
+
+    return items
+
+
 def fetch_daangn(keyword="던스스웨덴", limit=4):
-    """당근마켓 모바일 웹 페이지에서 매물과 썸네일 이미지를 수집합니다."""
+    """당근마켓 모바일/웹 검색 페이지 여러 경로를 순차 시도해 매물을 수집합니다."""
     query = urllib.parse.quote(keyword)
-    url = f"https://www.daangn.com/kr/buy-sell/?search={query}"
+    urls = [
+        f"https://www.daangn.com/kr/buy-sell/?search={query}",
+        f"https://www.daangn.com/search/{query}",
+    ]
     items = []
     seen = set()
-    req = urllib.request.Request(url, headers=_make_headers("https://www.daangn.com/"))
-    try:
-        with urllib.request.urlopen(req, timeout=15) as resp:
-            raw_text = resp.read().decode("utf-8", errors="ignore")
-            for m in re.finditer(
-                r'href="(/kr/buy-sell/[^"]+-[0-9a-zA-Z]+/)"[^>]*>(.*?)</a>',
-                raw_text,
-                re.S,
-            ):
-                href = m.group(1)
-                if href in seen:
-                    continue
-                seen.add(href)
-                inner_html = m.group(2)
-                img_m = re.search(r'<img[^>]+src="([^"]+)"', inner_html, re.I)
-                image = img_m.group(1).strip() if img_m else ""
-                block = re.sub(r"<[^>]+>", " ", inner_html)
-                block = re.sub(r"\s+", " ", block).strip()
-                if not block or len(block) < 3:
-                    continue
-                price_m = re.search(r"([\d,]+)\s*원", block)
-                price = price_m.group(0) if price_m else "가격 본문 확인"
-                title = block.replace(price, "").strip()[:60] if price_m else block[:60]
-                items.append(
-                    {
-                        "id": f"auto-dg-{abs(hash(href)) % 100000000}",
-                        "platform": "당근마켓",
-                        "title": title,
-                        "size": "본문 확인",
-                        "price": price,
-                        "condition": "중고(자동수집)",
-                        "uploadedAt": "최신",
-                        "image": image,
-                        "url": f"https://www.daangn.com{href}",
-                    }
-                )
-                if len(items) >= limit:
-                    break
-    except Exception as e:
-        print(f"[경고] 당근마켓 수집 실패 ({keyword}): {e}")
+    for url in urls:
+        if len(items) >= limit:
+            break
+        req = urllib.request.Request(url, headers=_make_headers("https://www.daangn.com/"))
+        try:
+            with urllib.request.urlopen(req, timeout=15) as resp:
+                raw_text = resp.read().decode("utf-8", errors="ignore")
+                parsed = _parse_daangn_html(raw_text, seen, limit - len(items))
+                items.extend(parsed)
+                print(f"[당근 체크] {url} -> {len(parsed)}건 (HTML {len(raw_text)} bytes)")
+        except Exception as e:
+            print(f"[경고] 당근마켓 수집 실패 ({url}): {e}")
     return items
 
 
@@ -261,7 +316,6 @@ def fetch_mnkl(limit=2):
 
 def extract_notice_schedule(plain, now_dt):
     """공지·팝업·본문 텍스트에서 실제 오픈/재오픈 날짜와 문구를 추출합니다."""
-    # 관심 키워드 주변 문장 추출
     keywords = r"(오픈|재오픈|재입고|리오더|프리오더|취소분|반품분|open|restock|pre-?order|coming\s*soon|drop)"
     date_pat = re.compile(
         r"(?:(20\d{2})[.\-/년]\s*)?(\d{1,2})[.\-/월]\s*(\d{1,2})일?"
@@ -272,9 +326,28 @@ def extract_notice_schedule(plain, now_dt):
         start = max(0, m.start() - 40)
         end = min(len(plain), m.end() + 80)
         snippet = re.sub(r"\s+", " ", plain[start:end]).strip()
+        dm = date_pat.search(snippet)
+        if not dm:
+            continue
+        year = int(dm.group(1)) if dm.group(1) else now_dt.year
+        month = int(dm.group(2))
+        day = int(dm.group(3))
+        if not (1 <= month <= 12 and 1 <= day <= 31):
+            continue
+        hour = int(dm.group(4)) if dm.group(4) and int(dm.group(4)) < 24 else 10
+        minute = int(dm.group(5)) if dm.group(5) and int(dm.group(5)) < 60 else 0
+        is_restock = bool(re.search(r"재입고|리오더|취소분|반품분|restock", snippet, re.I))
+        return {
+            "date": f"{year:04d}-{month:02d}-{day:02d}",
+            "time": f"{hour:02d}:{minute:02d}",
+            "snippet": snippet[:70],
+            "is_restock": is_restock,
+        }
+    return None
+
+
 def extract_popup_image(html, base_url):
     """HTML에서 팝업/공지/배너 이미지 URL을 추출합니다."""
-    # popup, pop, layer, notice, modal, banner 관련 img 태그 우선 탐색
     patterns = [
         r'<img[^>]+(?:class|id|alt|src)=["\'][^"\']*(?:popup|pop|layer|notice|modal|event_pop)[^"\']*["\'][^>]*src=["\']([^"\']+)["\']',
         r'<img[^>]+src=["\']([^"\']*(?:popup|pop|notice|banner|modal)[^"\']*\.(?:png|jpe?g|webp|gif)(?:\?[^"\']*)?)["\']',
@@ -404,7 +477,6 @@ def main():
 
     print(f"resales.json 생성 완료: {len(items)}건 ({now_str})")
 
-    # 판매처 오픈/리오더/재입고 자동 감지 결과 저장
     schedules = detect_store_schedules(now_str)
     sched_output = {
         "updatedAt": now_str,

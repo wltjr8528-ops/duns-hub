@@ -449,6 +449,36 @@ def main():
         if len(joongna_items) < 2:
             joongna_items.extend(fetch_joongna(kw, limit=2 - len(joongna_items)))
 
+    # 기존 resales.json을 불러와 수집 실패(0건)한 플랫폼은 기존 데이터로 유지(Fallback)
+    existing_by_platform = {
+        "당근마켓": [],
+        "번개장터": [],
+        "중고나라/카페": [],
+        "뭉클 리마켓": [],
+    }
+    try:
+        with open("resales.json", "r", encoding="utf-8") as f:
+            existing_data = json.load(f)
+        for ex_item in existing_data.get("items", []):
+            p = ex_item.get("platform")
+            if p in existing_by_platform:
+                existing_by_platform[p].append(ex_item)
+    except Exception:
+        pass
+
+    if not daangn_items and existing_by_platform["당근마켓"]:
+        daangn_items = existing_by_platform["당근마켓"][:4]
+        print(f"[유지] 당근마켓 수집 실패로 기존 {len(daangn_items)}건 유지")
+    if not bunjang_items and existing_by_platform["번개장터"]:
+        bunjang_items = existing_by_platform["번개장터"][:2]
+        print(f"[유지] 번개장터 수집 실패로 기존 {len(bunjang_items)}건 유지")
+    if not joongna_items and existing_by_platform["중고나라/카페"]:
+        joongna_items = existing_by_platform["중고나라/카페"][:2]
+        print(f"[유지] 중고나라 수집 실패로 기존 {len(joongna_items)}건 유지")
+    if not mnkl_items and existing_by_platform["뭉클 리마켓"]:
+        mnkl_items = existing_by_platform["뭉클 리마켓"][:2]
+        print(f"[유지] 뭉클 리마켓 수집 실패로 기존 {len(mnkl_items)}건 유지")
+
     items = daangn_items[:4] + bunjang_items[:2] + joongna_items[:2] + mnkl_items[:2]
     print(
         f"[비율 수집 완료] 당근:{len(daangn_items)} / 번개:{len(bunjang_items)} / "

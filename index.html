@@ -772,7 +772,7 @@
                 </button>
             </div>
             <div class="p-4 overflow-y-auto flex items-center justify-center bg-stone-50">
-                <img id="noticePopupImg" referrerpolicy="no-referrer" alt="판매처 공지 팝업 이미지" onerror="handleNoticeImgError()" class="max-w-full max-h-[70vh] rounded-2xl object-contain shadow-xs">
+                <img id="noticePopupImg" referrerpolicy="no-referrer" alt="판매처 공지 팝업 이미지" onload="handleNoticeImgLoad(this)" onerror="handleNoticeImgError()" class="max-w-full max-h-[70vh] rounded-2xl object-contain shadow-xs">
                 <div id="noticePopupFallback" class="hidden py-8 px-4 text-center space-y-3">
                     <div class="w-12 h-12 mx-auto rounded-2xl bg-mustardLight text-amber-700 flex items-center justify-center text-xl">
                         <i class="fa-regular fa-image"></i>
@@ -2022,6 +2022,16 @@ self.addEventListener('fetch', (e) => {
                 imgEl.src = imgUrl;
             }
             document.getElementById('noticePopupModal').classList.remove('hidden');
+        }
+
+        function handleNoticeImgLoad(imgEl) {
+            // 아이콘/확성기 같은 120px 미만의 작은 이미지는 팝업이 아닌 것으로 판단해 안내 화면으로 전환
+            if (!imgEl) return;
+            const w = imgEl.naturalWidth || 0;
+            const h = imgEl.naturalHeight || 0;
+            if ((w > 0 && w < 120) || (h > 0 && h < 120)) {
+                handleNoticeImgError();
+            }
         }
 
         function handleNoticeImgError() {

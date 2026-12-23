@@ -319,54 +319,78 @@ def fetch_joongna(keyword="던스스웨덴", limit=2):
 
 
 def fetch_mnkl(limit=2):
-    """뭉클 리마켓 DUNS Sweden 카테고리에서 매물과 썸네일 이미지를 수집합니다."""
-    url = "https://mnkl.co.kr/category/duns-sweden/254/"
+    """뭉클 리마켓 DUNS Sweden 카테고리(PC/모바일/리스트)에서 매물을 순차 수집합니다."""
+    urls = [
+        "https://mnkl.co.kr/category/duns-sweden/254/",
+        "https://m.mnkl.co.kr/category/duns-sweden/254/",
+        "https://mnkl.co.kr/product/list.html?cate_no=254",
+    ]
     items = []
     seen = set()
-    req = urllib.request.Request(url, headers=_make_headers("https://mnkl.co.kr/"))
-    try:
-        with urllib.request.urlopen(req, timeout=15) as resp:
-            raw_text = resp.read().decode("utf-8", errors="ignore")
-            for m in re.finditer(
-                r'href="(/product/[^"]+/\d+/[^"]*)"[^>]*>(.*?)</a>',
-                raw_text,
-                re.S,
-            ):
-                href = m.group(1)
-                if href in seen:
-                    continue
-                seen.add(href)
-                inner_html = m.group(2)
-                img_m = re.search(r'<img[^>]+src="([^"]+)"', inner_html, re.I)
-                image = img_m.group(1).strip() if img_m else ""
-                if image.startswith("//"):
-                    image = "https:" + image
-                elif image.startswith("/"):
-                    image = "https://mnkl.co.kr" + image
-                block = re.sub(r"<[^>]+>", " ", inner_html)
-                block = re.sub(r"\s+", " ", block).strip()
-                if not block or len(block) < 2:
-                    continue
-                price_m = re.search(r"([\d,]+)\s*원", block)
-                price = price_m.group(0) if price_m else "가격 본문 확인"
-                title = block.replace(price, "").strip()[:60] if price_m else block[:60]
-                items.append(
-                    {
-                        "id": f"auto-mk-{abs(hash(href)) % 100000000}",
-                        "platform": "뭉클 리마켓",
-                        "title": title,
-                        "size": "본문 확인",
-                        "price": price,
-                        "condition": "리마켓(자동수집)",
-                        "uploadedAt": "최신",
-                        "image": image,
-                        "url": f"https://mnkl.co.kr{href}",
-                    }
-                )
-                if len(items) >= limit:
-                    break
-    except Exception as e:
-        print(f"[경고] 뭉클 리마켓 수집 실패: {e}")
+    patterns = [
+        r'href=["\']((?:https?://(?:www\.|m\.)?mnkl\.co\.kr)?/product/[^"\'#?]+/\d+/[^"\'#?]*(?:\?[^"\']*)?)["\'][^>]*>(.*?)</a>',
+        r'href=["\']((?:https?://(?:www\.|m\.)?mnkl\.co\.kr)?/product/detail\.html\?[^"\']*product_no=\d+[^"\']*)["\'][^>]*>(.*?)</a>',
+        r'href=["\']((?:https?://(?:www\.|m\.)?mnkl\.co\.kr)?/product/[^"\']+/\d+/?(?:\?[^"\']*)?)["\'][^>]*>(.*?)</a>',
+    ]
+
+    for url in urls:
+        if len(items) >= limit:
+            break
+        req = urllib.request.Request(url, headers=_make_headers("https://mnkl.co.kr/"))
+        try:
+            with urllib.request.urlopen(req, timeout=15) as resp:
+                raw_text = resp.read().decode("utf-8", errors="ignore")
+                before_cnt = len(items)
+                for pat in patterns:
+                    if len(items) >= limit:
+                        break
+                    for m in re.finditer(pat, raw_text, re.S | re.I):
+                        href = m.group(1)
+                        if "/category/" in href or href in seen:
+                            continue
+                        seen.add(href)
+                        inner_html = m.group(2)
+                        img_m = re.search(r'<img[^>]+src=["\']([^"\']+)["\']', inner_html, re.I)
+                        image = img_m.group(1).strip() if img_m else ""
+                        if not image:
+                            # 링크 주변(앞뒤 400자)에서 상품 썸네일 이미지 탐색
+                            ctx = raw_text[max(0, m.start() - 400) : min(len(raw_text), m.end() + 400)]
+                            ctx_img = re.search(r'<img[^>]+src=["\']([^"\']*(?:product|web/product)[^"\']*)["\']', ctx, re.I)
+                            if ctx_img:
+                                image = ctx_img.group(1).strip()
+                        if image.startswith("//"):
+                            image = "https:" + image
+                        elif image.startswith("/"):
+                            image = "https://mnkl.co.kr" + image
+                        block = re.sub(r"<[^>]+>", " ", inner_html)
+                        block = re.sub(r"\s+", " ", block).strip()
+                        if not block or len(block) < 2:
+                            ctx_txt = re.sub(r"<[^>]+>", " ", raw_text[max(0, m.start() - 250) : min(len(raw_text), m.end() + 350)])
+                            block = re.sub(r"\s+", " ", ctx_txt).strip()
+                        if not block or len(block) < 2:
+                            continue
+                        price_m = re.search(r"([\d,]+)\s*원", block)
+                        price = price_m.group(0) if price_m else "가격 본문 확인"
+                        title = block.replace(price, "").strip()[:60] if price_m else block[:60]
+                        full_url = href if href.startswith("http") else f"https://mnkl.co.kr{href}"
+                        items.append(
+                            {
+                                "id": f"auto-mk-{abs(hash(href)) % 100000000}",
+                                "platform": "뭉클 리마켓",
+                                "title": title,
+                                "size": "본문 확인",
+                                "price": price,
+                                "condition": "리마켓(자동수집)",
+                                "uploadedAt": "최신",
+                                "image": image,
+                                "url": full_url,
+                            }
+                        )
+                        if len(items) >= limit:
+                            break
+                print(f"[뭉클 체크] {url} -> {len(items) - before_cnt}건 (HTML {len(raw_text)} bytes)")
+        except Exception as e:
+            print(f"[경고] 뭉클 리마켓 수집 실패 ({url}): {e}")
     return items
 
 
@@ -403,15 +427,20 @@ def extract_notice_schedule(plain, now_dt):
 
 
 def extract_popup_image(html, base_url):
-    """HTML에서 팝업/공지/배너 이미지 URL을 추출합니다."""
+    """HTML에서 팝업/공지/배너 이미지 URL을 추출합니다 (작은 아이콘·로고 제외)."""
+    ignore_re = re.compile(
+        r"(?:icon|ico|btn|button|logo|arrow|bullet|sprite|badge|emoji|megaphone|speaker|common/|\.svg(?:\?|$))",
+        re.I,
+    )
     patterns = [
         r'<img[^>]+(?:class|id|alt|src)=["\'][^"\']*(?:popup|pop|layer|notice|modal|event_pop)[^"\']*["\'][^>]*src=["\']([^"\']+)["\']',
         r'<img[^>]+src=["\']([^"\']*(?:popup|pop|notice|banner|modal)[^"\']*\.(?:png|jpe?g|webp|gif)(?:\?[^"\']*)?)["\']',
     ]
     for pat in patterns:
-        m = re.search(pat, html, re.I)
-        if m:
+        for m in re.finditer(pat, html, re.I):
             img_url = m.group(1).strip()
+            if ignore_re.search(img_url):
+                continue
             if img_url.startswith("//"):
                 return "https:" + img_url
             if img_url.startswith("/"):
